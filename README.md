@@ -149,6 +149,10 @@ separately at `docs/images/` for the README).*
 
 **Fold 4 (18.8M training rows):** XGBoost binary F1 = **0.9706**, seed range = 0.0006.
 
+![Fold-by-fold seed stability](docs/images/fig2_fold_progression.png)
+*F1 across expanding walk-forward folds, 5 seeds each -- the tight spread
+at Fold 4 is what the seed range = 0.0006 figure above visualizes.*
+
 **Persistence baseline vs XGBoost (binary, stress-class F1):**
 
 | Fold | Stress% | Persistence | XGBoost | Lift |
@@ -157,6 +161,12 @@ separately at `docs/images/` for the README).*
 | 2 | 9.9% | 0.539 | 0.896 | +0.357 |
 | 3 | 11.0% | 0.517 | 0.907 | +0.390 |
 | 4 | 41.5% | 0.746 | 0.964 | +0.218 |
+
+![Global HMM stress rate, pre-crisis vs crisis](docs/images/fig_tier1_crisis_rates.png)
+*Tier 1 external validation: stress rate elevation across all four
+documented crisis events (COVID, May 2021, Terra-Luna, FTX) vs. each
+event's 30-day pre-crisis baseline -- the basis for the lead-time figures
+below.*
 
 **Lead-time analysis (XGBoost binary, seed 42, pooled):**
 
