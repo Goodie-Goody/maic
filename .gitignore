@@ -40,7 +40,6 @@ robustness_test_checkpoint.*
 # Binary PNG files, reproducible from scripts, no place in git history
 # =============================================================================
 paper_figures/
-images/
 
 # =============================================================================
 # DATA FILES — binary formats, live in GCS
