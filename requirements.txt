@@ -37,4 +37,5 @@ requests
 psutil
 
 huggingface_hub
+numba
 

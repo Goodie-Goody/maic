@@ -7,8 +7,8 @@
 ![SSRN](https://img.shields.io/badge/SSRN-10.2139%2Fssrn.6761438-blue.svg)
 
 **[📄 Paper (SSRN)](https://doi.org/10.2139/ssrn.6761438)** ·
-**[🤗 Model](https://huggingface.co/Goooddy/maic-models)** ([DOI: 10.57967/hf/9684](https://doi.org/10.57967/hf/9684)) ·
-**[🤗 Data & Results](https://huggingface.co/datasets/Goooddy/maic-results)** ([DOI: 10.57967/hf/9683](https://doi.org/10.57967/hf/9683))
+**[ Model](https://huggingface.co/Goooddy/maic-models)** ([DOI: 10.57967/hf/9684](https://doi.org/10.57967/hf/9684)) ·
+**[Data & Results](https://huggingface.co/datasets/Goooddy/maic-results)** ([DOI: 10.57967/hf/9683](https://doi.org/10.57967/hf/9683))
 
 > **Paper:** *An Early Warning System for Liquidity Stress in Cryptocurrency Markets Using Trade Flow Analysis and Machine Learning*
 > Goodness Kalu, Uchenna Ejike, Joseph Edet, Temitope E. Fagbuyi, Godfrey Kunde, and Hannah Igboke
@@ -57,6 +57,8 @@ maic/
 │   ├── 04b_stationarity_fracdiff.py       # ADF testing + fractional differencing
 │   ├── 05a_label_generation.py            # Global HMM regime labelling (Viterbi)
 │   ├── 05b_verify_features.py             # Feature dataset verification
+│   ├── 05c_causal_hmm_filter.py           # Causal forward-filter decode, same global HMM as 05a
+│   ├── 05d_walkforward_causal_filter.py   # Fully-causal: walk-forward refit + causal decode
 │   ├── 06a_train_models.py                # Baseline training
 │   ├── 06b_train_models.py                # Extended training
 │   ├── 06c_train_ablation.py              # Ablation study
@@ -69,6 +71,8 @@ maic/
 │   ├── 10_hmm_robustness_check.py         # HMM robustness check
 │   ├── 11a_local_global_hmm.py            # Global HMM stability + local HMM experiment
 │   ├── 11b_crisis_validation_full.py      # Three-tier external crisis validation
+│   ├── 11c_causal_filtered_ext_val.py     # Tier 1+2 validation for 05c's labels
+│   ├── 11d_walkforward_causal_external_validation.py  # Tier 2 validation for 05d's labels
 │   ├── 13a_persistence_baseline.py        # Persistence + majority-class baselines
 │   ├── 13b_lead_time_external.py          # Lead-time against external reference defs
 │   ├── 13c_block_bootstrap_ztest.py       # Block bootstrap robustness check (Tier 1 z-tests)
@@ -127,6 +131,21 @@ Purged expanding walk-forward cross-validation with 30-minute embargo. Five mode
 | 2 | Windows 0–1 | Window 2 | Terra-Luna |
 | 3 | Windows 0–2 | Window 3 | FTX bankruptcy |
 | 4 | Windows 0–3 | Window 4 | — |
+
+---
+
+**Standalone causal-HMM investigation (`05c`/`05d`/`11c`/`11d`):** not part of
+`cpu_pipeline.sh` or `cpu_post_gpu.sh`, and not cited in the current paper --
+`05d` alone takes ~2 hours of CPU time, deliberately not baked into the main
+"reproduce the paper" runners. Tests whether removing the HMM's temporal
+leakage (walk-forward refit + causal forward-filter decode, no lookahead
+anywhere) changes the labels. Result: causal *decoding* alone barely
+matters (`05c`, ~97-98% agreement with global Viterbi); refitting per fold
+on narrow windows is where the real instability lives -- Cohen's kappa
+against three independent validators collapses in 29/30 comparisons once
+the HMM is refit that way (`11d`), independently reproducing the paper's
+own local-HMM finding (Section 4.4.1) through a stronger, fully-causal
+test. Run manually: `05c` → `05d` → `11c` → `11d`, in that order.
 
 ---
 
