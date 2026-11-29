@@ -130,3 +130,11 @@ def test_quality_report_and_compare(tmp_path):
     cmp = compare_sources(photos, shifted)
     assert cmp["matched_seconds"] == photos.filter(pl.col("valid")).height
     assert cmp["mid_absdiff_bps_median"] == pytest.approx(1.0, rel=1e-3)
+
+
+def test_reach_tells_how_far_the_book_goes():
+    photos, _ = replay(book_rows(SNAP), 1.0, start=ROOT_T0 + timedelta(seconds=1), end=ROOT_T0 + timedelta(seconds=2))
+    p = photos.row(0, named=True)
+    # bids go down to 98 (200 bps below 100), asks up to 102 (200 bps above): reach = 200 bps
+    assert p["reach_bps"] == pytest.approx(200.0)
+    assert (p["n_bid_levels"], p["n_ask_levels"]) == (2, 2)

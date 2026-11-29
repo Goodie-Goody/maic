@@ -14,7 +14,10 @@ How it works, in plain terms:
    the share of photos where the book was valid or crossed.
 
 Depth is measured in QUOTE currency (USDT) within k basis points of the mid
-price, so BTC, ETH and SOL are on the same scale.
+price, so BTC, ETH and SOL are on the same scale. Feeds only carry a limited
+number of levels (e.g. 50 on Bybit spot), so each photo also records
+``reach_bps``: how far the known book extends from mid. Depth within k bps is
+complete only when reach_bps >= k; check this before choosing k.
 """
 
 from __future__ import annotations
@@ -48,6 +51,10 @@ def _photo(state: BookState, depth_bps=DEPTH_BPS) -> dict:
     bb, ba = bp.max(), ap.min()
     mid = (bb + ba) / 2
     out.update(best_bid=bb, best_ask=ba, mid=mid, spread_bps=(ba - bb) / mid * 1e4, crossed=bb >= ba)
+    # How far the known book reaches from mid on its thinner side. Depth within
+    # k bps is only complete when reach_bps >= k (feeds carry a limited number of levels).
+    out.update(n_bid_levels=len(bp), n_ask_levels=len(ap),
+               reach_bps=min((mid - bp.min()) / mid * 1e4, (ap.max() - mid) / mid * 1e4))
     for k in depth_bps:
         lo, hi = mid * (1 - k / 1e4), mid * (1 + k / 1e4)
         out[f"bid_{k}"] = float((bp[bp >= lo] * bq[bp >= lo]).sum())
@@ -139,6 +146,7 @@ def photos_to_bars(photos: pl.DataFrame, bar_seconds: int = 60, depth_bps=DEPTH_
         v("imb_10").drop_nulls().last().alias("book_imbalance_10bps_last"),
         v("imb_10").mean().alias("book_imbalance_10bps_mean"),
         v("mid").drop_nulls().last().alias("mid_last"),
+        v("reach_bps").min().alias("qc_book_reach_bps_min"),
     ]
     for k in depth_bps:
         aggs += [v(f"depth_{k}").mean().alias(f"book_depth_{k}bps_mean"),
