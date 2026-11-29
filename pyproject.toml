@@ -18,6 +18,7 @@ dependencies = [
 [project.optional-dependencies]
 gcs = ["google-cloud-storage"]
 dev = ["pytest"]
+viz = ["plotly"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
