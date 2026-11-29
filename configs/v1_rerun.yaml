@@ -1,0 +1,32 @@
+# Phase 2: rerun the OLD design (global HMM + Viterbi labels, contemporaneous target)
+# with the bugs fixed, to see which v1 claims survive. Not the v2 method.
+# Labels: python pipeline/03_make_labels.py --config configs/v1_rerun.yaml --method hmm_viterbi
+
+name: v1_rerun_xgb
+assets: [BTCUSDT, ETHUSDT, SOLUSDT]
+data_root: gs://YOUR_BUCKET/v3
+features_dir: features
+labels_dir: labels_v1_viterbi
+results_dir: results
+label_column: target
+
+features:
+  bar_seconds: 10
+  windows_s: [10, 60, 300]
+
+events:
+  horizon_minutes: 0         # v1 had no horizon: label at t predicted from features at t
+  measure: none
+
+split:
+  embargo_minutes: 30        # what v1 CLAIMED -- now actually 30 minutes
+  folds:                     # v1 windows: W0..W3 train, next window test
+    - ["2020-02-01", "2020-08-01", "2020-11-01", "2021-06-01"]
+    - ["2020-02-01", "2021-06-01", "2021-11-01", "2022-06-01"]
+    - ["2020-02-01", "2022-06-01", "2022-11-01", "2023-05-01"]
+    - ["2020-02-01", "2023-05-01", "2024-07-01", "2025-01-01"]
+
+model:
+  name: xgboost
+  seed: 42
+  params: {n_estimators: 300, max_depth: 6, learning_rate: 0.05}
