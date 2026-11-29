@@ -3,10 +3,11 @@
 Plain-English definition (all parameters live in ``EventConfig``):
 
 1. Take a liquidity measure, e.g. ILLIQ over 300 s.
-2. Its threshold at time t is a high quantile (e.g. 99th percentile) of
+2. Its threshold at time t is a quantile (1st percentile for depth, which
+   should not fall; 99th for spread, which should not rise) of
    that measure over the PAST lookback window only (e.g. the last 7 days),
    recomputed every ``refresh_minutes``. No future data, no full-sample fit.
-3. A stress EVENT starts when the measure stays above its threshold for at
+3. A stress EVENT starts when the measure stays past its threshold for at
    least ``min_duration_minutes``, and at least ``cooldown_minutes`` have
    passed since the previous event ended.
 4. TARGET at time t = 1 if an event STARTS in (t, t + horizon]. Rows already
@@ -64,10 +65,12 @@ def detect_events(df: pl.DataFrame, cfg: EventConfig, bar_seconds: int,
         part = part.sort("time")
         thr = causal_threshold(part["time"].to_numpy(), part[cfg.measure].to_numpy(),
                                cfg.quantile, cfg.lookback_minutes, refresh_minutes, min_history)
+        cmp = (pl.col(cfg.measure) < pl.col("threshold")) if cfg.direction == "below" \
+            else (pl.col(cfg.measure) > pl.col("threshold"))
         part = part.with_columns(pl.Series("threshold", thr)).with_columns(
-            (pl.col(cfg.measure) > pl.col("threshold")).fill_null(False).alias("above")
+            cmp.fill_null(False).alias("past_threshold")
         )
-        eps = episodes(part, "above", bar_seconds=bar_seconds)
+        eps = episodes(part, "past_threshold", bar_seconds=bar_seconds)
         eps = eps.filter(pl.col("duration_s") >= cfg.min_duration_minutes * 60).sort("start")
         # cooldown: drop a run that starts too soon after the previous kept event ended
         kept, last_end = [], None

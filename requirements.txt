@@ -8,6 +8,8 @@ hmmlearn
 statsmodels
 pyyaml
 pytest
+requests
+zstandard
 
 # Optional: Google Cloud Storage access (gs:// paths)
 google-cloud-storage

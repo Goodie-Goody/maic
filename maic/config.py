@@ -41,10 +41,12 @@ class FeatureConfig:
 @dataclass
 class EventConfig:
     """Causal stress-event definition (v2 target). Filled in by the [DECISION] card."""
-    measure: str = "ILLIQ_300s"          # column that defines stress
-    quantile: float = 0.99               # threshold = rolling past-only quantile
+    measure: str = "book_depth_10bps_min"  # column that defines stress
+    direction: str = "below"             # "below": stress = measure under its low quantile (depth)
+                                         # "above": stress = measure over its high quantile (spread)
+    quantile: float = 0.01               # threshold = rolling past-only quantile
     lookback_minutes: int = 7 * 24 * 60  # history used to compute the threshold
-    min_duration_minutes: int = 5        # measure must stay above threshold this long
+    min_duration_minutes: int = 2        # measure must stay past the threshold this long
     cooldown_minutes: int = 60           # gap needed before a new event can start
     horizon_minutes: int = 30            # target = an event STARTS within (t, t+h]
 
@@ -80,6 +82,13 @@ class ExperimentConfig:
     model: ModelConfig = field(default_factory=ModelConfig)
     warning_threshold: float = 0.5
     warning_min_minutes: float = 0.0     # warning must hold this long before it counts
+    # Which inputs the model sees: any of "trade", "book". Ignored if feature_columns is set.
+    feature_groups: list[str] = field(default_factory=lambda: ["trade", "book"])
+    # Lock box: rows from these venues are dropped unless unlock_holdout is true.
+    holdout_venues: list[str] = field(default_factory=lambda: ["okx"])
+    unlock_holdout: bool = False
+    # Simple rules scored next to the model: each is [column, "above"|"below"].
+    baseline_rules: list[list[str]] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -94,8 +103,26 @@ def _build(cls, data: dict | None):
     return cls(**data)
 
 
+def _deep_merge(base: dict, over: dict) -> dict:
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = _deep_merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def read_config_dict(path: str | Path) -> dict:
+    """YAML -> dict, following ``extends: other.yaml`` (path relative to this file).
+    The child only lists what differs from its parent."""
+    path = Path(path)
+    raw = yaml.safe_load(path.read_text()) or {}
+    parent = raw.pop("extends", None)
+    if parent:
+        raw = _deep_merge(read_config_dict(path.parent / parent), raw)
+    return raw
+
+
 def load_config(path: str | Path) -> ExperimentConfig:
-    raw = yaml.safe_load(Path(path).read_text()) or {}
+    raw = read_config_dict(path)
     return ExperimentConfig(
         **{k: v for k, v in raw.items() if k not in {"features", "events", "split", "model"}},
         features=_build(FeatureConfig, raw.get("features")),

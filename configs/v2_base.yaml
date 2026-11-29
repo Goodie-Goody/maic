@@ -1,0 +1,66 @@
+# MAIC v2 main study -- shared settings. Every experiment config `extends` this
+# file and lists only what it changes.
+#
+# Question: can public trade flow forecast order-book liquidity stress before
+# it starts, compared with the book itself, and does it carry over to an
+# exchange the model never saw (OKX)?
+
+name: v2_base
+assets:                      # series id = venue.symbol (spot, USDT pairs)
+  - binance.BTCUSDT
+  - binance.ETHUSDT
+  - binance.SOLUSDT
+  - bybit.BTCUSDT
+  - bybit.ETHUSDT
+  - bybit.SOLUSDT
+  - okx.BTCUSDT              # loaded, but hidden by the lock box below
+  - okx.ETHUSDT
+  - okx.SOLUSDT
+holdout_venues: [okx]
+unlock_holdout: false        # set true ONCE, at the very end (Trello Step 7)
+
+data_root: gs://YOUR_BUCKET/maic_v2
+features_dir: features
+labels_dir: labels
+results_dir: results
+label_column: target
+
+features:
+  bar_seconds: 60
+  windows_s: [60, 300, 900]
+
+events:                      # depth collapse: depth within 10 bps < past-only 1st percentile for >= 2 min
+  measure: book_depth_10bps_min
+  direction: below
+  quantile: 0.01
+  lookback_minutes: 10080    # 7 days
+  min_duration_minutes: 2
+  cooldown_minutes: 60
+  horizon_minutes: 30
+
+split:
+  embargo_minutes: 60
+  folds:                     # expanding window, one test month per fold
+    - ["2025-07-01", "2026-01-01", "2026-01-01", "2026-02-01"]
+    - ["2025-07-01", "2026-02-01", "2026-02-01", "2026-03-01"]
+    - ["2025-07-01", "2026-03-01", "2026-03-01", "2026-04-01"]
+    - ["2025-07-01", "2026-04-01", "2026-04-01", "2026-05-01"]
+    - ["2025-07-01", "2026-05-01", "2026-05-01", "2026-06-01"]
+    - ["2025-07-01", "2026-06-01", "2026-06-01", "2026-07-01"]
+    - ["2025-07-01", "2026-07-01", "2026-07-01", "2026-08-01"]
+    - ["2025-07-01", "2026-08-01", "2026-08-01", "2026-09-01"]
+    - ["2025-07-01", "2026-09-01", "2026-09-01", "2026-10-01"]
+    - ["2025-07-01", "2026-10-01", "2026-10-01", "2026-11-01"]
+
+feature_groups: [trade, book]
+baseline_rules:              # each scored alone, plus "all fire together"
+  - [RV_300s, above]
+  - [book_depth_10bps_min, below]
+
+model:
+  name: xgboost
+  seed: 42
+  params: {}
+
+warning_threshold: 0.5
+warning_min_minutes: 2

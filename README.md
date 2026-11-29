@@ -9,12 +9,47 @@
 
 ## The question v2 answers
 
-> Using only trade data up to time *t*, can we forecast that a liquidity stress event will
-> **start** within the next *h* minutes, better than simple causal baselines?
+> Can public trade flow forecast **order-book liquidity stress** before it starts, compared with
+> the order book itself, and does it carry over to an exchange the model never saw?
+
+* **Target:** depth within 10 bps of the mid price collapses (below its past-only 1st percentile
+  for ≥ 2 minutes); the forecast is "a collapse **starts** in the next 30 minutes".
+* **Inputs:** three sets compared head to head: trade-only, book-only, trades + book.
+* **Data:** CryptoHFTData spot trades + L2 books, BTC/ETH/SOL-USDT, June 2025 → now.
+  Binance + Bybit for training and testing; **OKX is held out** (lock box) until the end.
+* **Positioning:** the VPIN early-warning debate (Easley, López de Prado & O'Hara; Andersen &
+  Bondarenko) and Jeon (2026, arXiv:2607.09230).
 
 v1 asked a different question: "can a model reproduce an HMM's label at the same moment, from
 the same features the HMM was built on?" That is detection, not early warning (see the ICAIF
 reviews).
+
+## Run-book (main study)
+
+```bash
+# 0. once: put your free key in .env (git ignores it)
+echo 'CRYPTOHFTDATA_API_KEY=...' >> .env
+
+# 1. download raw hourly files (resumable; re-run the same command after a crash)
+python pipeline/01_download.py --root gs://YOUR_BUCKET/maic_v2 --start 2026-10-01 --end 2026-10-14
+
+# 1b. data-quality report -> reports/quality/summary.json
+python pipeline/01b_quality_report.py --root gs://YOUR_BUCKET/maic_v2 \
+    --start 2026-10-01 --end 2026-10-14 --out reports/quality
+
+# 2. features (trade + book) for every series in the config
+python pipeline/02_build_features.py --config configs/v2_base.yaml \
+    --raw-root gs://YOUR_BUCKET/maic_v2 --start 2026-10-01 --end 2026-10-14
+
+# 3. depth-collapse labels
+python pipeline/03_make_labels.py --config configs/v2_base.yaml --method events
+
+# 4. one experiment per config: {xgboost, logreg} x {trade, book, both}
+python pipeline/04_train.py --config configs/v2_xgboost_both.yaml
+```
+
+Set `data_root` in `configs/v2_base.yaml` to your bucket first. Experiment configs only list
+what differs from the base (`extends: v2_base.yaml`).
 
 ## How it fits together
 
@@ -25,7 +60,8 @@ trades ──► features ──► labels ──► walk-forward train ──�
 
 | Stage | Command | What it does |
 |---|---|---|
-| 1. Ingest | `legacy/v1_scripts/01_download.py`, `02_…`, `03_…` | Raw Binance trades → monthly parquet (unchanged from v1) |
+| 1. Ingest | `python pipeline/01_download.py …` | CryptoHFTData hourly trades + L2 books → raw store (resumable). Legacy Binance downloader for the long-history study stays in `legacy/` |
+| 1b. Quality | `python pipeline/01b_quality_report.py …` | Missing hours, sequence gaps, crossed books, duplicate trades |
 | 2. Features | `python pipeline/02_build_features.py --config CFG --trades-root DIR` | Trades → regular bars → rolling microstructure features |
 | 3. Labels | `python pipeline/03_make_labels.py --config CFG --method events` | Causal stress events + "onset within h" target. `hmm_filter` / `hmm_viterbi` reproduce v1-style labels as baselines |
 | 4. Train + evaluate | `python pipeline/04_train.py --config CFG` | Every fold of one experiment: predictions (with `time`, `asset`), model vs baselines, event metrics |
@@ -37,10 +73,12 @@ copy its YAML and change the 25%. See `configs/v2_template.yaml` and `configs/v1
 
 ```
 maic/
-  config.py       all settings; every duration is in seconds/minutes, never rows
+  config.py       all settings; every duration is in seconds/minutes, never rows; `extends:` for configs
+  data/           CryptoHFTData downloader, venue normalisation, quality checks, per-series builder
   timegrid.py     bars <-> seconds, durations from timestamps, grid checks
   io.py           parquet on local disk or gs://
-  features/       formulas.py (definitions) + build.py (vectorised) + fracdiff.py
+  features/       formulas.py (definitions) + build.py (trade features) + book.py (L2 replay,
+                  spread/depth/imbalance) + fracdiff.py
   labels/         events.py (v2 target) + hmm.py (v1 labels as a baseline; viterbi vs causal filter)
   splits.py       walk-forward folds, train cut = test_start − horizon − embargo
   baselines.py    persistence (same asset), threshold rule, base rate
@@ -68,7 +106,12 @@ legacy/           frozen v1 scripts
 | VWAP_dev | (close − VWAP) / VWAP |
 | Kyle λ | OLS slope of bar log-return on bar signed volume |
 
-Raw `VWAP_*` levels are computed but never used as model inputs (they are price levels).
+Book features (all `book_*`, per 60 s bar from 1 s photos of the reconstructed L2 book):
+relative spread in bps (mean / max / last), depth in USDT within 5 / 10 / 25 bps of mid
+(mean / min / last), bid–ask imbalance within 10 bps. A photo at time *t* uses only book messages
+before *t*; after a sequence gap the book is marked invalid until the next snapshot.
+
+Raw `VWAP_*` levels, `mid_last` and `qc_*` quality flags are computed but never used as model inputs.
 Each row's timestamp is the **end** of its bar, so a row only contains trades before its time.
 
 ## v1 bugs fixed in v2 (each has a test)

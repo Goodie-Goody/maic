@@ -14,7 +14,7 @@ from tests.conftest import T0
 
 
 def test_full_pipeline_runs(tmp_path, features):
-    ev_cfg = EventConfig(measure="RV_300s", quantile=0.95, lookback_minutes=120,
+    ev_cfg = EventConfig(measure="RV_300s", direction="above", quantile=0.95, lookback_minutes=120,
                          min_duration_minutes=2, cooldown_minutes=30, horizon_minutes=15)
     root = str(tmp_path / "store")
     for asset in features["asset"].unique().to_list():

@@ -1,0 +1,132 @@
+"""Order-book replay: snapshots, updates, deletes, gaps, causality, depth maths, bars, full series."""
+
+from datetime import date, timedelta
+
+import numpy as np
+import polars as pl
+import pytest
+
+from maic import io
+from maic.config import FeatureConfig
+from maic.data.cryptohftdata import local_path
+from maic.data.normalize import normalize_book, normalize_trades, to_datetime_us
+from maic.data.quality import compare_sources, quality_report, summarize
+from maic.data.series import build_series
+from maic.features.book import BookState, photos_to_bars, replay
+from maic.features.build import model_feature_columns
+from tests.raw_fakes import ROOT_T0, book_rows, raw_book_hour, raw_trades_hour
+
+SNAP = [(0, "snapshot", "bid", 99.0, 2, None, 10), (0, "snapshot", "bid", 98.0, 3, None, 10),
+        (0, "snapshot", "ask", 101.0, 1, None, 10), (0, "snapshot", "ask", 102.0, 4, None, 10)]
+
+
+def photo_at(photos, s):
+    return photos.filter(pl.col("time") == ROOT_T0 + timedelta(seconds=s)).row(0, named=True)
+
+
+def test_snapshot_update_delete_and_causality():
+    rows = SNAP + [(2.5, "update", "ask", 101.0, 0, 11, 11),      # best ask removed at 2.5 s
+                   (3.0, "update", "bid", 100.0, 5, 12, 12)]       # new best bid at exactly 3 s
+    photos, st = replay(normalize_book_rows(rows), 1.0, start=ROOT_T0 + timedelta(seconds=1),
+                        end=ROOT_T0 + timedelta(seconds=5))
+    p1, p3, p4 = photo_at(photos, 1), photo_at(photos, 3), photo_at(photos, 4)
+    assert (p1["best_bid"], p1["best_ask"]) == (99.0, 101.0)
+    assert p3["best_ask"] == 102.0 and p3["best_bid"] == 99.0   # 3 s update not yet visible at 3 s
+    assert p4["best_bid"] == 100.0
+    assert st.n_snapshots == 1 and st.n_gaps == 0
+
+
+def normalize_book_rows(rows):
+    return book_rows(rows)
+
+
+def test_depth_within_bps_by_hand():
+    photos, _ = replay(book_rows(SNAP), 1.0, start=ROOT_T0 + timedelta(seconds=1), end=ROOT_T0 + timedelta(seconds=2))
+    p = photos.row(0, named=True)
+    assert p["mid"] == 100.0 and p["spread_bps"] == pytest.approx(200.0)
+    # within 25 bps of 100 -> [99.75, 100.25]: nothing; within 100 bps (not computed) would include 99/101
+    assert p["bid_25"] == 0 and p["ask_25"] == 0
+    photos2, _ = replay(book_rows(SNAP), 1.0, start=ROOT_T0 + timedelta(seconds=1),
+                        end=ROOT_T0 + timedelta(seconds=2), depth_bps=(150,))
+    p2 = photos2.row(0, named=True)
+    assert p2["bid_150"] == pytest.approx(99.0 * 2)       # 98.5..: only the 99 level
+    assert p2["ask_150"] == pytest.approx(101.0 * 1)
+
+
+def test_gap_invalidates_until_next_snapshot_and_stale_updates_skipped():
+    rows = SNAP + [(1.5, "update", "bid", 99.0, 7, 9, 10),        # stale (<= 10): ignored
+                   (2.5, "update", "bid", 99.5, 1, 13, 13),       # jumps from 10 to 13: gap
+                   (5.5, "snapshot", "bid", 97.0, 1, None, 20), (5.5, "snapshot", "ask", 103.0, 1, None, 20)]
+    photos, st = replay(book_rows(rows), 1.0, start=ROOT_T0 + timedelta(seconds=1),
+                        end=ROOT_T0 + timedelta(seconds=7))
+    assert photo_at(photos, 2)["best_bid"] == 99.0 and photo_at(photos, 2)["valid"]
+    assert not photo_at(photos, 3)["valid"] and not photo_at(photos, 5)["valid"]
+    assert photo_at(photos, 6)["valid"] and photo_at(photos, 6)["best_bid"] == 97.0
+    assert st.n_gaps == 1 and st.n_snapshots == 2
+
+
+def test_crossed_book_is_flagged():
+    rows = SNAP + [(0.5, "update", "bid", 101.5, 1, 11, 11)]
+    photos, _ = replay(book_rows(rows), 1.0, start=ROOT_T0 + timedelta(seconds=1), end=ROOT_T0 + timedelta(seconds=2))
+    assert photos.row(0, named=True)["crossed"]
+
+
+def test_bars_label_by_end_and_take_minimum():
+    raw = raw_book_hour(ROOT_T0)
+    photos, _ = replay(normalize_book(raw), 1.0, start=ROOT_T0 + timedelta(seconds=1),
+                       end=ROOT_T0 + timedelta(hours=1, seconds=1))
+    bars = photos_to_bars(photos, 60)
+    assert bars.height == 60
+    assert bars["time"][0] == ROOT_T0 + timedelta(minutes=1)
+    first = photos.filter(pl.col("time") <= ROOT_T0 + timedelta(minutes=1))
+    d10 = (first["bid_10"] + first["ask_10"]).min()
+    assert bars["book_depth_10bps_min"][0] == pytest.approx(d10)
+    assert bars["qc_book_valid_frac"].min() == 1.0
+
+
+def test_time_unit_detection():
+    df = pl.DataFrame({"s": [1_751_328_000], "ms": [1_751_328_000_000], "us": [1_751_328_000_000_000],
+                       "ns": [1_751_328_000_000_000_000]})
+    out = df.select([to_datetime_us(c).alias(c) for c in df.columns]).row(0)
+    assert len(set(out)) == 1 and out[0] == ROOT_T0
+
+
+def write_fake_store(root, hours=3, skip_book_hour=None):
+    d = ROOT_T0.date()
+    uid = 1
+    for h in range(hours):
+        hs = ROOT_T0 + timedelta(hours=h)
+        io.write_parquet(raw_trades_hour(hs, seed=h), local_path(root, "binance_spot", "trades", "BTCUSDT", d, h))
+        if h != skip_book_hour:
+            io.write_parquet(raw_book_hour(hs, first_id=uid, seed=h),
+                             local_path(root, "binance_spot", "orderbook", "BTCUSDT", d, h))
+        uid += 4000
+
+
+def test_build_series_end_to_end(tmp_path):
+    root = str(tmp_path)
+    write_fake_store(root, hours=3, skip_book_hour=1)
+    cfg = FeatureConfig(bar_seconds=60, windows_s=(60, 300))
+    feats, stats = build_series(root, "binance", "BTCUSDT", ROOT_T0.date(), ROOT_T0.date(), cfg)
+    assert stats["trade_hours"] == 3 and stats["book_hours"] == 2 and stats["book_hour_breaks"] == 1
+    assert feats["asset"][0] == "binance.BTCUSDT"
+    assert (feats["time"].diff().drop_nulls().dt.total_seconds() == 60).all()
+    hour1 = feats.filter((pl.col("time") > ROOT_T0 + timedelta(hours=1)) & (pl.col("time") <= ROOT_T0 + timedelta(hours=2)))
+    assert hour1["book_depth_10bps_min"].null_count() == hour1.height    # no book file -> no book numbers
+    cols = model_feature_columns(feats)
+    assert "book_depth_10bps_min" in cols and "RV_300s" in cols
+    assert not any(c.startswith("qc_") or c == "mid_last" for c in cols)
+
+
+def test_quality_report_and_compare(tmp_path):
+    root = str(tmp_path)
+    write_fake_store(root, hours=3, skip_book_hour=1)
+    rep = quality_report(root, "binance", "BTCUSDT", ROOT_T0.date(), ROOT_T0.date())
+    s = summarize(rep)
+    assert s["hours"] == 24 and s["missing_book_hours"] == 22 and s["missing_trade_hours"] == 21
+    assert s["book_seq_gaps"] == 0 and s["trades_duplicate_trade_ids"] == 0
+    photos, _ = replay(normalize_book(raw_book_hour(ROOT_T0)), 1.0)
+    shifted = photos.with_columns(pl.col("mid") * 1.0001)          # 1 bp off everywhere
+    cmp = compare_sources(photos, shifted)
+    assert cmp["matched_seconds"] == photos.filter(pl.col("valid")).height
+    assert cmp["mid_absdiff_bps_median"] == pytest.approx(1.0, rel=1e-3)

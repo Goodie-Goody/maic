@@ -1,0 +1,5 @@
+extends: v2_base.yaml
+name: v2_logreg_trade
+feature_groups: [trade]
+model:
+  name: logreg

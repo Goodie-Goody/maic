@@ -37,7 +37,7 @@ def test_onset_target_by_hand():
 
 
 def test_event_pipeline_finds_injected_stress(features):
-    cfg = EventConfig(measure="RV_300s", quantile=0.95, lookback_minutes=180,
+    cfg = EventConfig(measure="RV_300s", direction="above", quantile=0.95, lookback_minutes=180,
                       min_duration_minutes=2, cooldown_minutes=30, horizon_minutes=15)
     labels, events = build_event_labels(features, cfg, bar_seconds=10, refresh_minutes=10)
     assert events.height >= 3            # stress at hour 4 and 9 for each asset (first lacks history)

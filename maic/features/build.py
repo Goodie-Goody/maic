@@ -16,6 +16,7 @@ volatility over the last 300 seconds, recomputed every bar.
 
 from __future__ import annotations
 
+import numpy as np
 import polars as pl
 
 from maic.config import FeatureConfig
@@ -26,7 +27,9 @@ TRADE_COLUMNS = {"time", "price", "qty", "is_buyer_maker"}
 
 
 def trades_to_bars(trades: pl.DataFrame | pl.LazyFrame, bar_seconds: int = 10,
-                   clip: float = 0.5) -> pl.DataFrame:
+                   clip: float = 0.5, prev_price: float | None = None) -> pl.DataFrame:
+    """``prev_price``: last trade price of the previous chunk, so the first
+    return of this chunk is measured correctly when data arrives hour by hour."""
     lf = trades.lazy() if isinstance(trades, pl.DataFrame) else trades
     missing = TRADE_COLUMNS - set(lf.collect_schema().names())
     if missing:
@@ -37,7 +40,9 @@ def trades_to_bars(trades: pl.DataFrame | pl.LazyFrame, bar_seconds: int = 10,
         pl.when(~buy).then(pl.col("qty")).otherwise(0.0).alias("v_sell"),
         buy.cast(pl.Int64).alias("n_buy"),
         (~buy).cast(pl.Int64).alias("n_sell"),
-        pl.col("price").log().diff().fill_null(0.0).clip(-clip, clip).alias("r"),
+        pl.col("price").log().diff()
+        .fill_null(pl.col("price").log().first() - (float(np.log(prev_price)) if prev_price else pl.col("price").log().first()))
+        .clip(-clip, clip).alias("r"),
     )
     every = f"{bar_seconds}s"
     bars = lf.group_by_dynamic("time", every=every, closed="left", label="left").agg(
@@ -57,6 +62,21 @@ def trades_to_bars(trades: pl.DataFrame | pl.LazyFrame, bar_seconds: int = 10,
     )
     # Bar timestamp = bar START. Shift to bar END so a row at time t only contains trades before t.
     return bars.with_columns(pl.col("time") + pl.duration(seconds=bar_seconds))
+
+
+BAR_SUM_COLUMNS = ["v_buy", "v_sell", "n_buy", "n_sell", "volume", "sum_sq_qty",
+                   "quote_volume", "sum_sq_r", "sum_abs_r"]
+
+
+def regularize_bars(bars: pl.DataFrame, bar_seconds: int) -> pl.DataFrame:
+    """Merge bars built from separate chunks (hour files can overlap at their
+    edges), then fill every missing bar: zero volume, price carried forward."""
+    merged = bars.sort("time", maintain_order=True).group_by("time", maintain_order=True).agg(
+        [pl.col(c).sum() for c in BAR_SUM_COLUMNS] + [pl.col("close").drop_nulls().last()]
+    ).sort("time")
+    return merged.upsample(time_column="time", every=f"{bar_seconds}s").with_columns(
+        [pl.col(c).fill_null(0) for c in BAR_SUM_COLUMNS] + [pl.col("close").forward_fill()]
+    )
 
 
 def bars_to_features(bars: pl.DataFrame, cfg: FeatureConfig | None = None) -> pl.DataFrame:
@@ -105,8 +125,10 @@ def build_features(trades: pl.DataFrame | pl.LazyFrame, asset: str,
 
 
 BANNED_PREFIXES_DEFAULT = ("VWAP_",)  # price levels: non-stationary and asset-specific
-NON_FEATURE_COLUMNS = {"time", "asset", "close", "label", "target", "v_buy", "v_sell",
-                       "n_buy", "n_sell", "quote_volume", "sum_sq_qty", "sum_sq_r", "sum_abs_r"}
+NON_FEATURE_COLUMNS = {"time", "asset", "venue", "symbol", "close", "mid_last", "label", "target",
+                       "v_buy", "v_sell", "n_buy", "n_sell", "quote_volume", "sum_sq_qty",
+                       "sum_sq_r", "sum_abs_r"}
+NON_FEATURE_PREFIXES = ("qc_",)   # data-quality flags
 
 
 def model_feature_columns(df: pl.DataFrame, drop_prefixes=BANNED_PREFIXES_DEFAULT,
@@ -116,7 +138,7 @@ def model_feature_columns(df: pl.DataFrame, drop_prefixes=BANNED_PREFIXES_DEFAUL
     exclude = NON_FEATURE_COLUMNS | (extra_exclude or set())
     cols = []
     for c, dt in df.schema.items():
-        if c in exclude or not dt.is_numeric():
+        if c in exclude or not dt.is_numeric() or c.startswith(NON_FEATURE_PREFIXES):
             continue
         if any(c.startswith(p) and not c.startswith("VWAP_dev") for p in drop_prefixes):
             continue
