@@ -72,7 +72,7 @@ copy its YAML and change the 25%. See `configs/v2_template.yaml` and `configs/v1
 ## Package map
 
 ```
-maic/
+src/maic/
   config.py       all settings; every duration is in seconds/minutes, never rows; `extends:` for configs
   data/           CryptoHFTData downloader, venue normalisation, quality checks, per-series builder
   timegrid.py     bars <-> seconds, durations from timestamps, grid checks

@@ -20,8 +20,10 @@ gcs = ["google-cloud-storage"]
 dev = ["pytest"]
 
 [tool.setuptools.packages.find]
+where = ["src"]
 include = ["maic*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src", "."]
 filterwarnings = ["ignore::DeprecationWarning:hmmlearn.*"]
