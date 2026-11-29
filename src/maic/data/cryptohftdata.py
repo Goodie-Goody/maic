@@ -94,6 +94,8 @@ class DownloadResult:
     status: str          # "ok" | "exists" | "missing" | "error"
     rows: int = 0
     detail: str = ""
+    mb: float = 0.0
+    seconds: float = 0.0
 
 
 class Client:
@@ -143,20 +145,22 @@ class Client:
         if io.exists(dest):
             return DownloadResult(dest, "exists")
         remote = remote_path(exchange_id, kind, symbol, day, hour)
+        t0 = time.monotonic()
         try:
             payload = self.fetch(remote)
             if payload is None:
-                return DownloadResult(dest, "missing", detail=remote)
+                return DownloadResult(dest, "missing", detail=remote, seconds=time.monotonic() - t0)
             df = decode(payload)
             io.write_parquet(df, dest)
-            return DownloadResult(dest, "ok", rows=df.height)
+            return DownloadResult(dest, "ok", rows=df.height, mb=len(payload) / 1e6,
+                                  seconds=time.monotonic() - t0)
         except Exception as e:  # keep going; record the failure
-            return DownloadResult(dest, "error", detail=f"{remote}: {e}")
+            return DownloadResult(dest, "error", detail=f"{remote}: {e}", seconds=time.monotonic() - t0)
 
 
 def download_range(root: str, venues, symbols, kinds, start: date, end: date,
                    workers: int = 1, client: Client | None = None,
-                   symbol_override: dict | None = None) -> pl.DataFrame:
+                   symbol_override: dict | None = None, hours=None) -> pl.DataFrame:
     """Download every hour in [start, end] for each venue x symbol x kind.
 
     Returns a manifest table (one row per file) and writes it to
@@ -173,27 +177,34 @@ def download_range(root: str, venues, symbols, kinds, start: date, end: date,
             sym = (symbol_override or {}).get((v, s)) or venue_symbol(ex, s)
             for k in kinds:
                 for d, h in hours_between(start, end):
-                    jobs.append((v, ex, s, sym, k, d, h))
+                    if hours is None or h in hours:
+                        jobs.append((v, ex, s, sym, k, d, h))
 
+    log.info("%d files to check (%s x %s x %s, %s to %s)", len(jobs), venues, symbols, kinds, start, end)
     rows = []
+
     def run(job):
         v, ex, s, sym, k, d, h = job
         r = client.download_hour(root, ex, k, sym, d, h)
+        if r.status != "exists":
+            log.info("%-8s %-8s %-9s %s %02d:00  %-7s %9s rows %7.1f MB %5.1fs %s", v, s, k, d, h, r.status,
+                     f"{r.rows:,}", r.mb, r.seconds, r.detail if r.status == "error" else "")
         return {"venue": v, "exchange_id": ex, "symbol": s, "venue_symbol": sym, "kind": k,
-                "date": d, "hour": h, "status": r.status, "rows": r.rows, "detail": r.detail}
+                "date": d, "hour": h, "status": r.status, "rows": r.rows, "mb": r.mb,
+                "seconds": r.seconds, "detail": r.detail}
 
     if workers <= 1:
         for i, job in enumerate(jobs, 1):
             rows.append(run(job))
-            if i % 100 == 0:
-                log.info("%d / %d files", i, len(jobs))
+            if i % 20 == 0:
+                log.info("---- %d / %d files done", i, len(jobs))
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futures = [pool.submit(run, j) for j in jobs]
             for i, f in enumerate(as_completed(futures), 1):
                 rows.append(f.result())
-                if i % 100 == 0:
-                    log.info("%d / %d files", i, len(jobs))
+                if i % 20 == 0:
+                    log.info("---- %d / %d files done", i, len(jobs))
 
     manifest = pl.DataFrame(rows).sort("venue", "symbol", "kind", "date", "hour") if rows else pl.DataFrame()
     if rows:

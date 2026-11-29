@@ -8,6 +8,10 @@ Two-week sample (Trello Step 3):
         --venues binance bybit okx --symbols BTCUSDT ETHUSDT SOLUSDT \\
         --start 2026-10-01 --end 2026-10-14 --workers 8
 
+Quick check (one hour, one coin, all venues, trades + book = 6 files):
+    python pipeline/01_download.py --root data/test --symbols BTCUSDT \
+        --start 2026-10-01 --end 2026-10-01 --hours 12
+
 Re-running the same command resumes: hours already downloaded are skipped.
 If OKX files come back "missing", the OKX symbol format may differ: try
     --symbol-override okx:BTCUSDT=BTCUSDT
@@ -44,6 +48,7 @@ def main():
     ap.add_argument("--start", required=True, type=date.fromisoformat)
     ap.add_argument("--end", required=True, type=date.fromisoformat)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--hours", type=int, nargs="*", help="only these UTC hours, e.g. --hours 12 (quick tests)")
     ap.add_argument("--symbol-override", nargs="*", default=[],
                     help="venue:SYMBOL=VENUE_SYMBOL, e.g. okx:BTCUSDT=BTC-USDT")
     args = ap.parse_args()
@@ -59,7 +64,7 @@ def main():
     if not client.api_key:
         logging.warning("No CRYPTOHFTDATA_API_KEY found: running slowly (1 file/s, one worker).")
     m = download_range(args.root, args.venues, args.symbols, args.kinds, args.start, args.end,
-                       workers=args.workers, client=client, symbol_override=override)
+                       workers=args.workers, client=client, symbol_override=override, hours=args.hours)
     print(m.group_by("venue", "symbol", "kind", "status").len().sort("venue", "symbol", "kind", "status"))
     errors = m.filter(m["status"] == "error")
     if errors.height:
