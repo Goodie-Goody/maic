@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maic"
+version = "2.0.0.dev0"
+description = "Forecasting liquidity stress onset in crypto markets from public trade data"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Goodness Kalu" }]
+requires-python = ">=3.10"
+dependencies = [
+  "polars>=1.0", "numpy", "scipy", "scikit-learn", "xgboost",
+  "hmmlearn", "statsmodels", "pyyaml",
+]
+
+[project.optional-dependencies]
+gcs = ["google-cloud-storage"]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["maic*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning:hmmlearn.*"]

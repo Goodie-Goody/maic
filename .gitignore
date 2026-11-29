@@ -127,3 +127,10 @@ scripts/check_rf_size.py
 verify_inference_log.sh
 .vscode/
 .idea/
+
+# v2 local data and outputs
+/data/
+/results/
+__pycache__/
+.pytest_cache/
+*.egg-info/

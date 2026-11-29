@@ -1,41 +1,17 @@
-# =============================================================================
-# MAIC Project Requirements
-# =============================================================================
-# NOTE: PyTorch and cuML cannot be installed via this file due to custom
-# index URLs. Use setup.sh instead for a full environment setup.
-# This file covers all other dependencies.
-# =============================================================================
-
-# Data
-pyarrow
-polars
+# MAIC v2 core
+polars>=1.0
 numpy
-
-# GCP
-google-cloud-storage
-google-cloud-bigquery
-python-dotenv
-
-# ML
+scipy
 scikit-learn
 xgboost
-shap
-captum
 hmmlearn
-pyts
-imbalanced-learn
-
-# Statistics
 statsmodels
-scipy
+pyyaml
+pytest
 
-# Plotting
-matplotlib
+# Optional: Google Cloud Storage access (gs:// paths)
+google-cloud-storage
 
-# Utilities
-requests
-psutil
-
-huggingface_hub
-numba
-
+# legacy/v1_scripts also need: pyarrow, shap, captum, pyts, imbalanced-learn,
+# matplotlib, requests, psutil, huggingface_hub, numba, google-cloud-bigquery,
+# python-dotenv, torch, cuml (see setup.sh)
