@@ -41,7 +41,7 @@ class FeatureConfig:
 @dataclass
 class EventConfig:
     """Causal stress-event definition (v2 target). Filled in by the [DECISION] card."""
-    measure: str = "book_depth_10bps_min"  # column that defines stress
+    measure: str = "book_depth_2bps_min"   # column that defines stress
     direction: str = "below"             # "below": stress = measure under its low quantile (depth)
                                          # "above": stress = measure over its high quantile (spread)
     quantile: float = 0.01               # threshold = rolling past-only quantile

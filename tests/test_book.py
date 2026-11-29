@@ -138,3 +138,11 @@ def test_reach_tells_how_far_the_book_goes():
     # bids go down to 98 (200 bps below 100), asks up to 102 (200 bps above): reach = 200 bps
     assert p["reach_bps"] == pytest.approx(200.0)
     assert (p["n_bid_levels"], p["n_ask_levels"]) == (2, 2)
+
+
+def test_depth_band_left_blank_when_book_does_not_reach_it():
+    # book reaches 200 bps: 150 bps band is complete, 300 bps band is not
+    photos, _ = replay(book_rows(SNAP), 1.0, start=ROOT_T0 + timedelta(seconds=1),
+                       end=ROOT_T0 + timedelta(seconds=2), depth_bps=(150, 300))
+    p = photos.row(0, named=True)
+    assert p["bid_150"] > 0 and np.isnan(p["bid_300"]) and np.isnan(p["ask_300"])

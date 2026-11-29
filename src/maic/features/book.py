@@ -28,7 +28,7 @@ from datetime import datetime, timedelta
 import numpy as np
 import polars as pl
 
-DEPTH_BPS = (5, 10, 25)
+DEPTH_BPS = (1, 2, 5, 10, 25)
 
 
 @dataclass
@@ -51,14 +51,16 @@ def _photo(state: BookState, depth_bps=DEPTH_BPS) -> dict:
     bb, ba = bp.max(), ap.min()
     mid = (bb + ba) / 2
     out.update(best_bid=bb, best_ask=ba, mid=mid, spread_bps=(ba - bb) / mid * 1e4, crossed=bb >= ba)
-    # How far the known book reaches from mid on its thinner side. Depth within
-    # k bps is only complete when reach_bps >= k (feeds carry a limited number of levels).
-    out.update(n_bid_levels=len(bp), n_ask_levels=len(ap),
-               reach_bps=min((mid - bp.min()) / mid * 1e4, (ap.max() - mid) / mid * 1e4))
+    # How far the known book reaches from mid on each side. Depth within k bps is
+    # only complete when that side reaches k bps; otherwise it is left blank (NaN)
+    # instead of silently undercounting (e.g. Bybit spot carries only 50 levels).
+    bid_reach = (mid - bp.min()) / mid * 1e4
+    ask_reach = (ap.max() - mid) / mid * 1e4
+    out.update(n_bid_levels=len(bp), n_ask_levels=len(ap), reach_bps=min(bid_reach, ask_reach))
     for k in depth_bps:
         lo, hi = mid * (1 - k / 1e4), mid * (1 + k / 1e4)
-        out[f"bid_{k}"] = float((bp[bp >= lo] * bq[bp >= lo]).sum())
-        out[f"ask_{k}"] = float((ap[ap <= hi] * aq[ap <= hi]).sum())
+        out[f"bid_{k}"] = float((bp[bp >= lo] * bq[bp >= lo]).sum()) if bid_reach >= k else float("nan")
+        out[f"ask_{k}"] = float((ap[ap <= hi] * aq[ap <= hi]).sum()) if ask_reach >= k else float("nan")
     return out
 
 
@@ -131,7 +133,7 @@ def photos_to_bars(photos: pl.DataFrame, bar_seconds: int = 60, depth_bps=DEPTH_
     """Summarise per-second photos into bars labelled by bar END time."""
     p = photos.with_columns(
         [(pl.col(f"bid_{k}") + pl.col(f"ask_{k}")).alias(f"depth_{k}") for k in depth_bps]
-        + [((pl.col("bid_10") - pl.col("ask_10")) / (pl.col("bid_10") + pl.col("ask_10"))).alias("imb_10")]
+        + [((pl.col("bid_2") - pl.col("ask_2")) / (pl.col("bid_2") + pl.col("ask_2"))).alias("imb_2")]
     )
     ok = pl.col("valid")
     v = lambda c: pl.when(ok).then(pl.col(c))  # noqa: E731  only valid photos count
@@ -143,15 +145,17 @@ def photos_to_bars(photos: pl.DataFrame, bar_seconds: int = 60, depth_bps=DEPTH_
         v("spread_bps").mean().alias("book_spread_bps_mean"),
         v("spread_bps").max().alias("book_spread_bps_max"),
         v("spread_bps").drop_nulls().last().alias("book_spread_bps_last"),
-        v("imb_10").drop_nulls().last().alias("book_imbalance_10bps_last"),
-        v("imb_10").mean().alias("book_imbalance_10bps_mean"),
+        v("imb_2").drop_nans().drop_nulls().last().alias("book_imbalance_2bps_last"),
+        v("imb_2").fill_nan(None).mean().alias("book_imbalance_2bps_mean"),
         v("mid").drop_nulls().last().alias("mid_last"),
         v("reach_bps").min().alias("qc_book_reach_bps_min"),
     ]
     for k in depth_bps:
-        aggs += [v(f"depth_{k}").mean().alias(f"book_depth_{k}bps_mean"),
-                 v(f"depth_{k}").min().alias(f"book_depth_{k}bps_min"),
-                 v(f"depth_{k}").drop_nulls().last().alias(f"book_depth_{k}bps_last")]
+        d = pl.when(ok).then(pl.col(f"depth_{k}").fill_nan(None))   # NaN = band not covered
+        aggs += [d.mean().alias(f"book_depth_{k}bps_mean"),
+                 d.min().alias(f"book_depth_{k}bps_min"),
+                 d.drop_nulls().last().alias(f"book_depth_{k}bps_last"),
+                 d.is_not_null().mean().alias(f"qc_book_depth_{k}bps_coverage")]
     # A photo at exactly T belongs to the bar ending at T: shift by 1 µs so
     # group_by_dynamic's left-closed windows give (T - bar, T].
     shifted = p.with_columns((pl.col("time") - timedelta(microseconds=1)).alias("_t"))

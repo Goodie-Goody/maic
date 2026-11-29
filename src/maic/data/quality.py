@@ -56,7 +56,7 @@ def book_hour_quality(raw: pl.DataFrame, state: BookState | None = None) -> tupl
         v = photos.filter(pl.col("valid"))
         out["crossed_share"] = float(v["crossed"].mean())
         out["median_spread_bps"] = float(v["spread_bps"].median())
-        out["median_depth10_usdt"] = float((v["bid_10"] + v["ask_10"]).median())
+        out["median_depth2_usdt"] = float((v["bid_2"] + v["ask_2"]).median())
         out["median_levels"] = float(((v["n_bid_levels"] + v["n_ask_levels"]) / 2).median())
         out["reach_bps_p05"] = float(v["reach_bps"].quantile(0.05))
         out["reach_bps_median"] = float(v["reach_bps"].median())
@@ -95,7 +95,7 @@ def summarize(report: pl.DataFrame) -> dict:
     for c in ["trades_duplicate_trade_ids", "trades_bad_price_or_qty", "trades_time_out_of_order", "book_seq_gaps"]:
         if c in report.columns:
             s[c] = int(report[c].fill_null(0).sum())
-    for c in ["book_valid_share", "book_crossed_share", "book_median_spread_bps", "book_median_depth10_usdt",
+    for c in ["book_valid_share", "book_crossed_share", "book_median_spread_bps", "book_median_depth2_usdt",
               "book_median_levels", "book_reach_bps_p05", "book_reach_bps_median",
               "book_reach_ge_1bps_share", "book_reach_ge_2bps_share", "book_reach_ge_5bps_share",
               "book_reach_ge_10bps_share", "book_reach_ge_25bps_share"]:
