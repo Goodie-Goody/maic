@@ -71,7 +71,7 @@ def main():
         print(f"restarted, new pid {pid}")
     if v["email"]:
         try:
-            wd.send_email(v["subject"], wd.body(status, v, tail(Path(args.log_file))))
+            wd.send_email(v["subject"], wd.body(status, v, tail(Path(args.log_file))), v["health"])
             if v.get("digest"):
                 state["last_digest"] = t.isoformat()
             if v.get("mark_finished"):

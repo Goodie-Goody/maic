@@ -88,7 +88,7 @@ def decide(status: dict | None, alive: bool, state: dict, t: datetime,
         last = state.get("last_digest")
         due = last is None or t - datetime.fromisoformat(last) >= timedelta(hours=digest_hours)
         return {"health": "running", "email": due, "restart": False, "digest": due,
-                "subject": f"MAIC download running: {status['done']:,}/{status['total']:,}"}
+                "subject": f"MAIC download {100 * status['done'] / max(status['total'], 1):.0f}% done"}
     if len(recent) >= max_restarts:
         return {"health": "died", "email": not state.get("gave_up_notified"), "restart": False,
                 "gave_up": True, "subject": f"MAIC download DIED {len(recent)} times in 6 h — NOT restarting"}
@@ -108,35 +108,82 @@ def machine_report() -> str:
     return "\n".join(lines)
 
 
+TAGS = {"running": ("arrow_down", "default"), "finished": ("white_check_mark", "high"),
+        "stalled": ("warning", "high"), "died": ("rotating_light", "urgent"), "no-status": ("grey_question", "default")}
+
+
+def bar(frac: float, width: int = 12) -> str:
+    full = max(0, min(width, round(frac * width)))
+    return "▓" * full + "░" * (width - full)
+
+
+def short_log(lines: str, n: int = 6) -> str:
+    """Last n log lines, trimmed for a phone: drop the date and INFO, keep the message."""
+    out = []
+    for line in lines.splitlines()[-n:]:
+        parts = line.split(" ", 3)            # date, time, LEVEL, message
+        if len(parts) == 4 and parts[0][:2] == "20":
+            level = "" if parts[2] == "INFO" else parts[2] + " "
+            line = f"{parts[1][:5]} {level}{' '.join(parts[3].split())}"
+        out.append(line[:110])
+    return "\n".join(out)
+
+
+def per_coin(series: dict) -> list[str]:
+    """One short line per venue+coin: trades % and order-book %."""
+    rows: dict = {}
+    for key, c in series.items():
+        venue, sym, kind = key.split()
+        have, exp = c.get("ok", 0) + c.get("exists", 0), c.get("expected", 0) or 1
+        rows.setdefault((venue, sym), {})[kind] = (100 * have / exp, c.get("missing", 0), c.get("error", 0))
+    lines = []
+    for (venue, sym) in sorted(rows):
+        t = rows[(venue, sym)].get("trades", (0, 0, 0)); b = rows[(venue, sym)].get("orderbook", (0, 0, 0))
+        extra = []
+        if t[1] + b[1]:
+            extra.append(f"{t[1] + b[1]} missing")
+        if t[2] + b[2]:
+            extra.append(f"{t[2] + b[2]} ERR")
+        lines.append(f"{venue} {sym.replace('USDT', '')}: trades {t[0]:.0f}% · book {b[0]:.0f}%"
+                     + (f" ({', '.join(extra)})" if extra else ""))
+    return lines
+
+
 def body(status: dict | None, verdict: dict, log_tail: str) -> str:
     s = status or {}
-    parts = [f"Health: {verdict['health'].upper()}", ""]
+    parts = []
     if s:
-        pct = 100 * s.get("done", 0) / max(s.get("total", 1), 1)
+        total = max(s.get("total", 1), 1)
+        frac = s.get("done", 0) / total
+        stored = s.get("ok", 0) + s.get("exists", 0)
+        mem = (s.get("rss_mb") or 0) / 1024
         parts += [
-            f"Progress: {s.get('done', 0):,} / {s.get('total', 0):,} files ({pct:.1f}%)",
-            f"  ok {s.get('ok', 0):,} | already stored {s.get('already_stored', 0):,} | "
-            f"missing {s.get('missing', 0):,} | errors {s.get('error', 0):,}",
-            f"Speed: {s.get('files_per_s')} files/s, about {s.get('eta_h')} h left",
-            f"Download process memory: {s.get('rss_mb')} MB",
-            f"Started {s.get('started')}, last update {s.get('updated')} (UTC)",
+            f"{bar(frac)} {100 * frac:.0f}%",
+            f"{s.get('done', 0):,} / {total:,} files · stored {stored:,}",
+            f"missing {s.get('missing', 0):,} · errors {s.get('error', 0):,}",
+            f"{s.get('files_per_s')} files/s · ~{s.get('eta_h')} h left · uses {mem:.1f} GB",
         ]
+        if s.get("series"):
+            parts += [""] + per_coin(s["series"])
         if s.get("recent_errors"):
-            parts += ["", "Recent errors:"] + [f"  - {e}" for e in s["recent_errors"]]
-    parts += ["", machine_report()]
+            parts += ["", "Recent errors:"] + [f"• {e[:150]}" for e in s["recent_errors"][-3:]]
+    parts += ["", machine_report().replace("VM ", "")]
     if verdict.get("restart"):
-        parts += ["", "Restarted with the same command; finished files are skipped."]
+        parts += ["", "Restarted automatically; finished files are skipped."]
     if verdict.get("gave_up"):
-        parts += ["", "Too many deaths — log in and look: tail -100 ~/maic/logs/download.log"]
-    parts += ["", "Last log lines:", log_tail]
+        parts += ["", "Died too often, NOT restarting. Check: tail -100 ~/maic/logs/download.log"]
+    if verdict["health"] != "running":
+        parts += ["", "Last log lines:", short_log(log_tail)]
     return "\n".join(parts)
 
 
-def send_ntfy(topic: str, subject: str, text: str, email: str | None) -> None:
+def send_ntfy(topic: str, subject: str, text: str, email: str | None, health: str | None = None) -> None:
     """Send via ntfy.sh over plain HTTPS: a phone push (ntfy app, subscribe to
     the topic) and, if `email` is given, an email copy forwarded by ntfy."""
     import requests
     headers = {"Title": subject}
+    if health in TAGS:
+        headers["Tags"], headers["Priority"] = TAGS[health]
     if email:
         headers["Email"] = email
     url = f"https://ntfy.sh/{topic}"
@@ -154,10 +201,10 @@ def send_ntfy(topic: str, subject: str, text: str, email: str | None) -> None:
         raise RuntimeError(f"ntfy refused ({r.status_code}): {r.text.strip()[:300]}")
 
 
-def send_email(subject: str, text: str) -> None:
+def send_email(subject: str, text: str, health: str | None = None) -> None:
     topic = os.environ.get("ALERT_NTFY_TOPIC")
     if topic:
-        send_ntfy(topic, subject, text, os.environ.get("ALERT_EMAIL_TO"))
+        send_ntfy(topic, subject, text, os.environ.get("ALERT_EMAIL_TO"), health)
         return
     user = os.environ.get("ALERT_SMTP_USER")
     pw = os.environ.get("ALERT_SMTP_PASSWORD")

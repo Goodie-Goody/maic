@@ -34,3 +34,14 @@ def test_finished_emails_once():
     v = wd.decide(status(finished=True), False, {}, T)
     assert v["email"] and v["mark_finished"]
     assert not wd.decide(status(finished=True), False, {"finished_notified": v["mark_finished"]}, T)["email"]
+
+
+def test_phone_message_is_short_and_has_per_coin_lines():
+    s = {**status(), "ok": 40, "exists": 10, "missing": 2, "error": 0, "files_per_s": 12.0, "eta_h": 1.5,
+         "rss_mb": 1024, "series": {"binance BTCUSDT trades": {"expected": 10, "ok": 10, "missing": 0, "error": 0},
+                                    "binance BTCUSDT orderbook": {"expected": 10, "ok": 4, "missing": 1, "error": 0}}}
+    text = wd.body(s, {"health": "running"}, "2026-11-30 14:23:17,837 INFO binance BTCUSDT trades ok")
+    assert "50%" in text and "binance BTC: trades 100% · book 40% (1 missing)" in text
+    assert "Last log lines" not in text                      # digests skip the log
+    died = wd.body(s, {"health": "died", "restart": True}, "2026-11-30 14:23:17,837 WARNING   pool  full")
+    assert "14:23 WARNING pool full" in died and "Restarted" in died
