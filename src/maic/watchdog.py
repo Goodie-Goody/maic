@@ -10,7 +10,12 @@ file that pipeline/01_download.py writes every 100 files and decides:
             at most `max_restarts` times per 6 hours, then email and stop
   finished  -> one email with the final counts
 
-Email goes over Gmail SMTP with an app password kept in .env:
+Easiest (works from cloud VMs, no password): ntfy.sh over HTTPS, in .env
+  ALERT_NTFY_TOPIC=maic-<random letters>      (keep it unguessable)
+  ALERT_EMAIL_TO=you@gmail.com                (ntfy forwards a copy by email)
+and optionally the ntfy phone app subscribed to that topic for push alerts.
+
+Otherwise email goes over Gmail SMTP with an app password kept in .env:
   ALERT_SMTP_USER=you@gmail.com
   ALERT_SMTP_PASSWORD=xxxx xxxx xxxx xxxx      (Google account > App passwords)
   ALERT_EMAIL_TO=you@gmail.com                 (optional; defaults to the user)
@@ -127,7 +132,23 @@ def body(status: dict | None, verdict: dict, log_tail: str) -> str:
     return "\n".join(parts)
 
 
+def send_ntfy(topic: str, subject: str, text: str, email: str | None) -> None:
+    """Send via ntfy.sh over plain HTTPS: a phone push (ntfy app, subscribe to
+    the topic) and, if `email` is given, an email copy forwarded by ntfy."""
+    import requests
+    headers = {"Title": subject}
+    if email:
+        headers["Email"] = email
+    r = requests.post(f"https://ntfy.sh/{topic}", data=text.encode("utf-8")[:3900],
+                      headers=headers, timeout=30)
+    r.raise_for_status()
+
+
 def send_email(subject: str, text: str) -> None:
+    topic = os.environ.get("ALERT_NTFY_TOPIC")
+    if topic:
+        send_ntfy(topic, subject, text, os.environ.get("ALERT_EMAIL_TO"))
+        return
     user = os.environ.get("ALERT_SMTP_USER")
     pw = os.environ.get("ALERT_SMTP_PASSWORD")
     to = os.environ.get("ALERT_EMAIL_TO") or user
