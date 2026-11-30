@@ -64,6 +64,9 @@ def _photo(state: BookState, depth_bps=DEPTH_BPS) -> dict:
     return out
 
 
+CHUNK_ROWS = 200_000
+
+
 def replay(book: pl.DataFrame, sample_seconds: float = 1.0, start: datetime | None = None,
            end: datetime | None = None, state: BookState | None = None,
            depth_bps=DEPTH_BPS) -> tuple[pl.DataFrame, BookState]:
@@ -74,53 +77,57 @@ def replay(book: pl.DataFrame, sample_seconds: float = 1.0, start: datetime | No
     [start, end); by default the span of the rows.
     """
     state = state or BookState()
-    times = book["time"].to_list()
-    if not times and (start is None or end is None):
+    if book.is_empty() and (start is None or end is None):
         return pl.DataFrame(), state
     step = timedelta(seconds=sample_seconds)
-    t0 = start or times[0].replace(microsecond=0) + step
-    t_end = end or times[-1] + step
-    etype = book["event_type"].to_list(); side = book["side"].to_list()
-    price = book["price"].to_list(); qty = book["qty"].to_list()
-    first = book["first_update_id"].to_list(); final = book["final_update_id"].to_list()
-    prevf = book["prev_final_update_id"].to_list()
+    t0 = start or book["time"][0].replace(microsecond=0) + step
+    t_end = end or book["time"][-1] + step
 
     photos = []
     next_t = t0
     prev_msg = None
     skip = False
-    for i, t in enumerate(times):
-        while next_t <= t and next_t < t_end:       # photo uses rows strictly before next_t
-            photos.append({"time": next_t, **_photo(state, depth_bps)})
-            next_t += step
-        state.n_rows += 1
-        msg = (t, etype[i], final[i])
-        if msg != prev_msg:                          # first row of a new message
-            skip = False
-            if etype[i] == "snapshot":
-                state.bids.clear(); state.asks.clear()
-                state.n_snapshots += 1
-                state.valid = True
+    # Work through the rows in slices: Python lists of a whole 2-4 million-row
+    # hour cost ~1-2 GB; slices keep memory flat. State carries across slices.
+    for chunk in book.iter_slices(n_rows=CHUNK_ROWS):
+        times = chunk["time"].to_list()
+        etype = chunk["event_type"].to_list(); side = chunk["side"].to_list()
+        price = chunk["price"].to_list(); qty = chunk["qty"].to_list()
+        first = chunk["first_update_id"].to_list(); final = chunk["final_update_id"].to_list()
+        prevf = chunk["prev_final_update_id"].to_list()
+        for i, t in enumerate(times):
+            while next_t <= t and next_t < t_end:       # photo uses rows strictly before next_t
+                photos.append({"time": next_t, **_photo(state, depth_bps)})
+                next_t += step
+            state.n_rows += 1
+            msg = (t, etype[i], final[i])
+            if msg != prev_msg:                          # first row of a new message
+                skip = False
+                if etype[i] == "snapshot":
+                    state.bids.clear(); state.asks.clear()
+                    state.n_snapshots += 1
+                    state.valid = True
+                else:
+                    last = state.last_final_id
+                    if final[i] is not None and last is not None and final[i] <= last:
+                        skip = True                      # stale update already covered by the snapshot
+                    elif state.valid and last is not None:
+                        gap = (prevf[i] is not None and prevf[i] != last) or \
+                              (prevf[i] is None and first[i] is not None and first[i] > last + 1)
+                        if gap:
+                            state.valid = False
+                            state.n_gaps += 1
+                if final[i] is not None and not skip:
+                    state.last_final_id = final[i]
+                prev_msg = msg
+            if skip:
+                continue
+            levels = state.bids if side[i] == "bid" else state.asks
+            if qty[i] == 0:
+                levels.pop(price[i], None)
             else:
-                last = state.last_final_id
-                if final[i] is not None and last is not None and final[i] <= last:
-                    skip = True                      # stale update already covered by the snapshot
-                elif state.valid and last is not None:
-                    gap = (prevf[i] is not None and prevf[i] != last) or \
-                          (prevf[i] is None and first[i] is not None and first[i] > last + 1)
-                    if gap:
-                        state.valid = False
-                        state.n_gaps += 1
-            if final[i] is not None and not skip:
-                state.last_final_id = final[i]
-            prev_msg = msg
-        if skip:
-            continue
-        levels = state.bids if side[i] == "bid" else state.asks
-        if qty[i] == 0:
-            levels.pop(price[i], None)
-        else:
-            levels[price[i]] = qty[i]
+                levels[price[i]] = qty[i]
+        del times, etype, side, price, qty, first, final, prevf
     while next_t < t_end:
         photos.append({"time": next_t, **_photo(state, depth_bps)})
         next_t += step

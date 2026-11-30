@@ -163,3 +163,13 @@ def test_missing_trade_hour_is_blank_not_zero(tmp_path):
     assert after["qc_trades_present"].all()
     assert after["qc_trades_warm"].to_list() == [False] * 4 + [True, True]   # 300 s window = 5 bars, all after the gap
     assert feats.filter(pl.col("time") <= ROOT_T0 + timedelta(hours=1))["qc_trades_warm"].tail(1).item()
+
+
+def test_replay_in_slices_matches_whole(monkeypatch):
+    from maic.features import book as bk
+    b = normalize_book(raw_book_hour(ROOT_T0, n_updates=1200, levels=30))
+    monkeypatch.setattr(bk, "CHUNK_ROWS", 10_000_000)
+    whole, s1 = bk.replay(b, 1.0)
+    monkeypatch.setattr(bk, "CHUNK_ROWS", 7)                 # messages straddle slice edges
+    sliced, s2 = bk.replay(b, 1.0)
+    assert whole.equals(sliced) and (s1.n_rows, s1.n_snapshots, s1.n_gaps) == (s2.n_rows, s2.n_snapshots, s2.n_gaps)
