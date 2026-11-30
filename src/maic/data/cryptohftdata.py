@@ -222,10 +222,12 @@ def download_range(root: str, venues, symbols, kinds, start: date, end: date,
     def report(i, finished=False):
         if on_progress is None:
             return
-        rate = i / max(time.monotonic() - t_start, 1e-9)
+        fetched = i - counts.get("exists", 0)          # skipped files are instant; don't count them
+        rate = fetched / max(time.monotonic() - t_start, 1e-9)
+        left = len(jobs) - done_before - fetched
         on_progress({"done": i, "total": len(jobs), "already_stored": done_before, **counts,
                      "files_per_s": round(rate, 2),
-                     "eta_h": round((len(jobs) - i) / rate / 3600, 2) if rate > 0 else None,
+                     "eta_h": round(left / rate / 3600, 2) if rate > 0 else None,
                      "recent_errors": recent_errors[-5:], "finished": finished})
 
     def tally(row):
@@ -258,8 +260,9 @@ def download_range(root: str, venues, symbols, kinds, start: date, end: date,
                 rows.append(f.result()); tally(rows[-1])
                 if i % 100 == 0:
                     report(i)
-                    rate = i / max(time.monotonic() - t_start, 1e-9)
-                    eta_h = (len(jobs) - i) / rate / 3600
+                    fetched = i - counts.get("exists", 0)
+                    rate = fetched / max(time.monotonic() - t_start, 1e-9)
+                    eta_h = (len(jobs) - done_before - fetched) / max(rate, 1e-9) / 3600
                     log.info("---- %d / %d files done  (%.1f files/s, about %.1f h left)", i, len(jobs), rate, eta_h)
 
     report(len(jobs), finished=True)
