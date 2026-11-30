@@ -3,6 +3,7 @@
     .venv/bin/python pipeline/status.py            # one look
     .venv/bin/python pipeline/status.py --watch    # refresh every 10 s (Ctrl+C to stop watching)
     .venv/bin/python pipeline/status.py --bucket   # per-coin counts from the bucket (slower, ~1 min)
+    .venv/bin/python pipeline/status.py --job features --watch   # the feature build
 """
 
 import argparse
@@ -23,20 +24,21 @@ from maic.status_view import render, series_from_paths  # noqa: E402
 
 def snapshot(status_file: Path, bucket_series):
     status = json.loads(status_file.read_text()) if status_file.exists() else None
-    alive = wd.pid_alive(status.get("pid")) if status else False
+    alive = wd.pid_alive(status.get("pid"), wd.script_of(status)) if status else False
     return render(status, alive, bucket_series)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--status-file", default=str(REPO / "logs" / "download_status.json"))
+    ap.add_argument("--job", default="download", help="download | features (which status file to show)")
+    ap.add_argument("--status-file", help="default: logs/<job>_status.json")
     ap.add_argument("--watch", action="store_true")
     ap.add_argument("--every", type=float, default=10)
     ap.add_argument("--bucket", action="store_true", help="count stored files per coin in the bucket")
     ap.add_argument("--root", default="gs://maic-v2-data/maic_v2")
     args = ap.parse_args()
     console = Console()
-    status_file = Path(args.status_file)
+    status_file = Path(args.status_file or REPO / "logs" / f"{args.job}_status.json")
 
     bucket_series = None
     if args.bucket:

@@ -146,3 +146,20 @@ def test_depth_band_left_blank_when_book_does_not_reach_it():
                        end=ROOT_T0 + timedelta(seconds=2), depth_bps=(150, 300))
     p = photos.row(0, named=True)
     assert p["bid_150"] > 0 and np.isnan(p["bid_300"]) and np.isnan(p["ask_300"])
+
+
+def test_missing_trade_hour_is_blank_not_zero(tmp_path):
+    root = str(tmp_path)
+    write_fake_store(root, hours=4)
+    # delete trade hour 1: an outage, not a quiet hour
+    import os
+    os.remove(local_path(root, "binance_spot", "trades", "BTCUSDT", ROOT_T0.date(), 1))
+    cfg = FeatureConfig(bar_seconds=60, windows_s=(60, 300))
+    feats, _ = build_series(root, "binance", "BTCUSDT", ROOT_T0.date(), ROOT_T0.date(), cfg)
+    in_gap = feats.filter((pl.col("time") > ROOT_T0 + timedelta(hours=1)) & (pl.col("time") <= ROOT_T0 + timedelta(hours=2)))
+    assert in_gap.height == 60 and not in_gap["qc_trades_present"].any()
+    assert in_gap["volume"].null_count() == 60 and in_gap["RV_300s"].null_count() == 60
+    after = feats.filter(pl.col("time") > ROOT_T0 + timedelta(hours=2)).head(6)
+    assert after["qc_trades_present"].all()
+    assert after["qc_trades_warm"].to_list() == [False] * 4 + [True, True]   # 300 s window = 5 bars, all after the gap
+    assert feats.filter(pl.col("time") <= ROOT_T0 + timedelta(hours=1))["qc_trades_warm"].tail(1).item()

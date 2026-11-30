@@ -39,7 +39,7 @@ def tail(path: Path, n: int = 15) -> str:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--status-file", default=str(REPO / "logs" / "download_status.json"))
-    ap.add_argument("--state-file", default=str(REPO / "logs" / "watchdog_state.json"))
+    ap.add_argument("--state-file", help="default: next to the status file, e.g. logs/download_watchdog.json")
     ap.add_argument("--log-file", default=str(REPO / "logs" / "download.log"))
     ap.add_argument("--digest-hours", type=float, default=3)
     ap.add_argument("--stall-minutes", type=int, default=20)
@@ -53,12 +53,18 @@ def main():
         print("test email sent")
         return
 
-    status_path, state_path = Path(args.status_file), Path(args.state_file)
+    status_path = Path(args.status_file)
+    state_path = Path(args.state_file) if args.state_file else \
+        status_path.with_name(status_path.stem.replace("_status", "") + "_watchdog.json")
+    old = REPO / "logs" / "watchdog_state.json"          # earlier name, download only
+    if not args.state_file and status_path.name == "download_status.json" and old.exists() and not state_path.exists():
+        old.rename(state_path)
     status = json.loads(status_path.read_text()) if status_path.exists() else None
     state = json.loads(state_path.read_text()) if state_path.exists() else {}
     t = wd.now()
-    alive = wd.pid_alive(status.get("pid")) if status else False
-    if status and not alive and wd.other_downloader_running():
+    script = wd.script_of(status)
+    alive = wd.pid_alive(status.get("pid"), script) if status else False
+    if status and not alive and wd.other_downloader_running(script):
         alive = True  # started by hand; its first status update is on the way
 
     v = wd.decide(status, alive, state, t, args.stall_minutes, args.digest_hours)

@@ -1,54 +1,161 @@
-"""Stage 2: raw files -> one feature table per series (trade + book features).
+"""Stage 2: raw files -> monthly feature tables per series (+ the quality report).
 
-Main study (CryptoHFTData raw files from stage 1):
-    python pipeline/02_build_features.py --config configs/v2_base.yaml \\
-        --raw-root gs://YOUR_BUCKET/maic_v2 --start 2026-10-01 --end 2026-10-14
+Main study (CryptoHFTData raw files from stage 1), in the background:
+    nohup .venv/bin/python pipeline/02_build_features.py --config configs/v2_base.yaml \\
+        --raw-root gs://maic-v2-data/maic_v2 --data-root gs://maic-v2-data/maic_v2 \\
+        --start 2025-06-28 --end 2026-11-28 --workers 6 > /dev/null 2>> logs/features.stderr &
+
+    watch:   .venv/bin/python pipeline/status.py --job features --watch
+    log:     tail -f logs/features.log
+
+One job = one series x one month, run in parallel. A finished month is skipped
+on re-runs, so stopping and starting again is safe. Each job also writes one
+row of the data-quality report (logs/features_quality.jsonl, and at the end
+{data_root}/quality/features_quality.parquet).
 
 Long-history study (legacy Binance monthly trade parquet, trades only):
     python pipeline/02_build_features.py --config configs/v1_rerun.yaml --trades-root data/trades
-
-Series in the config look like "binance.BTCUSDT". Each one is processed on its
-own (run several commands in parallel with --only to use more CPU cores).
 """
 
 import argparse
 import json
+import logging
+import os
 import sys
-from datetime import date
+import time
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import asdict
+from datetime import date, datetime, timezone
+from multiprocessing import get_context
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+# Workers inherit these (set before polars is imported anywhere).
+os.environ.setdefault("POLARS_MAX_THREADS", "1")
+os.environ.setdefault("GCE_METADATA_MTLS_MODE", "none")
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "src"))
 
 import polars as pl  # noqa: E402
 
 from maic import io  # noqa: E402
 from maic.config import load_config  # noqa: E402
-from maic.data.series import build_series, split_series_id  # noqa: E402
+from maic.data.feature_jobs import feature_path, months_between, run_job  # noqa: E402
+from maic.data.series import split_series_id  # noqa: E402
 from maic.features.build import build_features  # noqa: E402
+
+log = logging.getLogger("features")
+
+
+def write_status(path: Path, doc: dict):
+    doc["updated"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, indent=1, default=str))
+    tmp.replace(path)
+
+
+def main_study(args, cfg):
+    series = args.only or cfg.assets
+    data_root = args.data_root or cfg.data_root
+    if "YOUR_BUCKET" in data_root:
+        sys.exit("data_root still says YOUR_BUCKET: pass --data-root gs://maic-v2-data/maic_v2")
+    months = months_between(args.start, args.end)
+    have = io.list_all(io.join(data_root, cfg.features_dir))
+    jobs, skipped = [], Counter()
+    for first, last, ym in months:                       # month-major: each month spreads over all series
+        for sid in series:
+            out = feature_path(data_root, cfg.features_dir, sid, ym)
+            if out in have and not args.overwrite:
+                skipped[sid] += 1
+                continue
+            jobs.append({"sid": sid, "ym": ym, "first": first.isoformat(), "last": last.isoformat(),
+                         "raw_root": args.raw_root, "out": out, "with_book": not args.no_book,
+                         "features": {**asdict(cfg.features), "windows_s": list(cfg.features.windows_s)}})
+    total = len(months) * len(series)
+    log.info("%d series x %d months = %d jobs; %d already built, %d to do, %d workers",
+             len(series), len(months), total, sum(skipped.values()), len(jobs), args.workers)
+
+    status_path = Path(args.status_file)
+    quality_path = Path(args.quality_file)
+    argv = [sys.executable, str(Path(__file__).resolve())] + sys.argv[1:]
+    per = {f"{v} {s} months": {"expected": len(months), "ok": 0, "exists": skipped.get(f"{v}.{s}", 0),
+                               "missing": 0, "error": 0}
+           for v, s in (split_series_id(sid) for sid in series)}
+    counts = Counter(exists=sum(skipped.values()))
+    errors: list[str] = []
+    t0 = time.monotonic()
+
+    def status(done_now: int, finished=False):
+        rate_h = done_now / max(time.monotonic() - t0, 1e-9) * 3600
+        left = len(jobs) - done_now
+        write_status(status_path, {
+            "name": "features", "unit": "months", "pid": os.getpid(), "argv": argv, "cwd": str(REPO),
+            "started": started, "done": counts["exists"] + done_now, "total": total,
+            "already_stored": counts["exists"], "ok": counts["ok"], "exists": counts["exists"],
+            "missing": counts["missing"], "error": counts["error"],
+            "files_per_s": round(rate_h / 3600, 4), "rate_text": f"{rate_h:.1f} months/h",
+            "eta_h": round(left / rate_h, 2) if rate_h > 0 else None,
+            "rss_mb": None, "recent_errors": errors[-5:], "finished": finished, "series": per})
+
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    status(0)
+    ctx = get_context("spawn")
+    with ProcessPoolExecutor(max_workers=args.workers, mp_context=ctx, max_tasks_per_child=4) as pool:
+        futures = [pool.submit(run_job, j) for j in jobs]
+        for i, f in enumerate(as_completed(futures), 1):
+            r = f.result()
+            counts[r["status"]] += 1
+            v, s = split_series_id(r["sid"])
+            per[f"{v} {s} months"][r["status"]] += 1
+            q = r.get("quality") or {}
+            if r["status"] == "error":
+                errors.append(f"{r['sid']} {r['ym']}: {r.get('detail', '')[:250]}")
+            log.info("%-16s %s  %-7s %7s bars  book valid %-6s  trades present %-6s  %5.0fs  peak %s MB %s",
+                     r["sid"], r["ym"], r["status"], f"{q.get('bars', 0):,}",
+                     q.get("book_valid_frac_mean"), q.get("trades_present_share"), r["seconds"],
+                     r.get("pid_rss_mb"), r.get("detail", "")[:200] if r["status"] != "ok" else "")
+            with open(quality_path, "a") as fh:
+                fh.write(json.dumps({k: v for k, v in r.items() if k != "quality"} | q, default=str) + "\n")
+            status(i)
+    status(len(jobs), finished=True)
+
+    # Combined quality report (latest row per series-month)
+    if quality_path.exists():
+        rows = [json.loads(line) for line in quality_path.read_text().splitlines() if line.strip()]
+        rep = pl.DataFrame(rows, infer_schema_length=None).unique(["sid", "ym"], keep="last").sort("sid", "ym")
+        io.write_parquet(rep, io.join(data_root, "quality", "features_quality.parquet"))
+        log.info("quality report: %d series-months -> %s", rep.height,
+                 io.join(data_root, "quality", "features_quality.parquet"))
+    log.info("done: %s", dict(counts))
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     ap.add_argument("--raw-root", help="CryptoHFTData raw store (stage 1 output)")
+    ap.add_argument("--data-root", help="where features go (default: data_root in the config)")
     ap.add_argument("--trades-root", help="legacy: {root}/{ASSET}/{YYYY-MM}.parquet trade files")
     ap.add_argument("--start", type=date.fromisoformat)
     ap.add_argument("--end", type=date.fromisoformat)
     ap.add_argument("--only", nargs="*", help="build just these series ids")
+    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--overwrite", action="store_true", help="rebuild months that already exist")
     ap.add_argument("--no-book", action="store_true")
+    ap.add_argument("--log-file", default=str(REPO / "logs" / "features.log"))
+    ap.add_argument("--status-file", default=str(REPO / "logs" / "features_status.json"))
+    ap.add_argument("--quality-file", default=str(REPO / "logs" / "features_quality.jsonl"))
     args = ap.parse_args()
+    Path(args.log_file).parent.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
+                        handlers=[logging.StreamHandler(), logging.FileHandler(args.log_file)])
     cfg = load_config(args.config)
-    series = args.only or cfg.assets
 
-    for sid in series:
-        if args.raw_root:
-            if not (args.start and args.end):
-                ap.error("--start and --end are required with --raw-root")
-            venue, symbol = split_series_id(sid)
-            feats, stats = build_series(args.raw_root, venue, symbol, args.start, args.end,
-                                        cfg.features, with_book=not args.no_book)
-            print(f"[ok] {sid}: {feats.height:,} bars | {json.dumps(stats)}")
-        elif args.trades_root:
+    if args.raw_root:
+        if not (args.start and args.end):
+            ap.error("--start and --end are required with --raw-root")
+        main_study(args, cfg)
+    elif args.trades_root:
+        for sid in args.only or cfg.assets:
             files = io.list_parquet(io.join(args.trades_root, sid))
             if not files:
                 print(f"[skip] no trades for {sid}")
@@ -56,9 +163,9 @@ def main():
             trades = pl.concat([io.read_parquet(f, ["time", "price", "qty", "is_buyer_maker"]) for f in files])
             feats = build_features(trades, sid, cfg.features)
             print(f"[ok] {sid}: {feats.height:,} rows")
-        else:
-            ap.error("give --raw-root or --trades-root")
-        io.write_asset_table(feats, cfg.data_root, cfg.features_dir, sid)
+            io.write_asset_table(feats, args.data_root or cfg.data_root, cfg.features_dir, sid)
+    else:
+        ap.error("give --raw-root or --trades-root")
 
 
 if __name__ == "__main__":

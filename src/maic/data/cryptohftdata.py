@@ -280,9 +280,14 @@ def download_range(root: str, venues, symbols, kinds, start: date, end: date,
     return manifest
 
 
-def raw_hours(root: str, exchange_id: str, kind: str, symbol: str, start: date, end: date):
-    """(day, hour, path) for every downloaded hour in range, in time order."""
+def raw_hours(root: str, exchange_id: str, kind: str, symbol: str, start: date, end: date,
+              known: set | None = None):
+    """(day, hour, path) for every downloaded hour in range, in time order.
+
+    known: optional set of stored paths (from one io.list_all); saves one
+    storage lookup per hour on long ranges.
+    """
     for d, h in hours_between(start, end):
         p = local_path(root, exchange_id, kind, symbol, d, h)
-        if io.exists(p):
+        if (p in known) if known is not None else io.exists(p):
             yield d, h, p

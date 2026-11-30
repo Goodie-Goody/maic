@@ -52,7 +52,7 @@ def render(status: dict | None, alive: bool, series: dict | None = None):
     state = ("[bold green]FINISHED" if s.get("finished") else
              "[bold green]RUNNING" if alive else "[bold red]NOT RUNNING")
     head = Text.from_markup(
-        f"{state}[/]   processed [bold]{s.get('done', 0):,}[/] / {total:,}   "
+        f"{state}[/]   processed [bold]{s.get('done', 0):,}[/] / {total:,} {s.get('unit', 'files')}   "
         f"stored [bold]{stored:,}[/]   missing [yellow]{s.get('missing', 0):,}[/]   "
         f"errors [{'red' if s.get('error') else 'green'}]{s.get('error', 0):,}[/]")
     bar = Table.grid(expand=True, padding=(0, 1))
@@ -61,25 +61,30 @@ def render(status: dict | None, alive: bool, series: dict | None = None):
                 Text(f"{100 * s.get('done', 0) / total:.0f}%", style="bold"))
     eta = s.get("eta_h")
     info = Text.from_markup(
-        f"speed [bold]{s.get('files_per_s', 0)}[/] files/s · "
+        f"speed [bold]{s.get('rate_text') or str(s.get('files_per_s', 0)) + ' ' + s.get('unit', 'files') + '/s'}[/] · "
         f"about [bold]{eta if eta is not None else '?'}[/] h left · "
         f"download memory [bold]{(s.get('rss_mb') or 0) / 1024:.1f} GB[/] · "
         f"last update {_age(s['updated'])}")
     machine = Text(wd.machine_report().replace("\n", " · "), style="dim")
 
-    table = Table(expand=True, header_style="bold", box=None, pad_edge=False)
-    for col, just in [("venue", "left"), ("coin", "left"), ("trades", "right"), ("order book", "right"),
-                      ("missing", "right"), ("errors", "right")]:
-        table.add_column(col, justify=just)
     series = series or s.get("series") or {}
     rows: dict = defaultdict(dict)
+    kinds: list[str] = []
     for key, c in series.items():
         venue, sym, kind = key.split()
         rows[(venue, sym)][kind] = c
+        if kind not in kinds:
+            kinds.append(kind)
+    kinds.sort(key=lambda k: (k != "trades", k))
+    names = {"orderbook": "order book"}
+    table = Table(expand=True, header_style="bold", box=None, pad_edge=False)
+    for col, just in [("venue", "left"), ("coin", "left")] + [(names.get(k, k), "right") for k in kinds] + \
+                     [("missing", "right"), ("errors", "right")]:
+        table.add_column(col, justify=just)
     for venue, sym in sorted(rows, key=lambda r: (VENUE_ORDER.index(r[0]) if r[0] in VENUE_ORDER else 9, r[1])):
         cells = []
         miss = err = 0
-        for kind in ("trades", "orderbook"):
+        for kind in kinds:
             c = rows[(venue, sym)].get(kind, {})
             have, exp = c.get("ok", 0) + c.get("exists", 0), c.get("expected", 0)
             pct = f" [dim]{100 * have / exp:.0f}%[/]" if exp else ""
@@ -97,5 +102,5 @@ def render(status: dict | None, alive: bool, series: dict | None = None):
         parts += [Text("(per-coin counts appear after the next restart, or run with --bucket)", style="dim")]
     if s.get("recent_errors"):
         parts += [Text(""), Text("Recent errors:", style="bold red")] + [Text(f"  {e}", style="red") for e in s["recent_errors"]]
-    return Panel(Group(*parts), title="[bold]MAIC download", subtitle=f"started {s.get('started')} UTC",
+    return Panel(Group(*parts), title=f"[bold]MAIC {s.get('name', 'download')}", subtitle=f"started {s.get('started')} UTC",
                  border_style="green" if alive or s.get("finished") else "red")

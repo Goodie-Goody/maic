@@ -37,7 +37,13 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def pid_alive(pid: int | None) -> bool:
+def script_of(status: dict | None) -> str:
+    """Which pipeline script a status file belongs to, e.g. '01_download.py'."""
+    argv = (status or {}).get("argv") or []
+    return Path(argv[1]).name if len(argv) > 1 else "01_download.py"
+
+
+def pid_alive(pid: int | None, script: str = "01_download") -> bool:
     if not pid:
         return False
     try:
@@ -49,18 +55,18 @@ def pid_alive(pid: int | None) -> bool:
     # a zombie or a reused pid running something else does not count
     try:
         cmd = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode(errors="ignore")
-        return "01_download" in cmd
+        return Path(script).stem in cmd
     except OSError:
         return True
 
 
-def other_downloader_running() -> bool:
+def other_downloader_running(script: str = "01_download.py") -> bool:
     for p in Path("/proc").glob("[0-9]*"):
         try:
             cmd = (p / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="ignore")
         except OSError:
             continue
-        if "01_download.py" in cmd and "watchdog" not in cmd:
+        if script in cmd and "watchdog" not in cmd and "status.py" not in cmd:
             return True
     return False
 
@@ -71,6 +77,7 @@ def decide(status: dict | None, alive: bool, state: dict, t: datetime,
     {"health", "email": bool, "subject", "restart": bool}."""
     if status is None:
         return {"health": "no-status", "email": False, "restart": False, "subject": ""}
+    name = status.get("name", "download")
     updated = datetime.fromisoformat(status["updated"])
     age_min = (t - updated).total_seconds() / 60
     recent = [r for r in state.get("restarts", []) if t - datetime.fromisoformat(r) < timedelta(hours=6)]
@@ -80,20 +87,20 @@ def decide(status: dict | None, alive: bool, state: dict, t: datetime,
         if state.get("finished_notified") == done_key:
             return {"health": "finished", "email": False, "restart": False, "subject": ""}
         return {"health": "finished", "email": True, "restart": False,
-                "subject": "MAIC download FINISHED", "mark_finished": done_key}
+                "subject": f"MAIC {name} FINISHED", "mark_finished": done_key}
     if alive:
         if age_min > stall_minutes:
             return {"health": "stalled", "email": True, "restart": False,
-                    "subject": f"MAIC download STALLED (no progress for {age_min:.0f} min)"}
+                    "subject": f"MAIC {name} STALLED (no progress for {age_min:.0f} min)"}
         last = state.get("last_digest")
         due = last is None or t - datetime.fromisoformat(last) >= timedelta(hours=digest_hours)
         return {"health": "running", "email": due, "restart": False, "digest": due,
-                "subject": f"MAIC download {100 * status['done'] / max(status['total'], 1):.0f}% done"}
+                "subject": f"MAIC {name} {100 * status['done'] / max(status['total'], 1):.0f}% done"}
     if len(recent) >= max_restarts:
         return {"health": "died", "email": not state.get("gave_up_notified"), "restart": False,
-                "gave_up": True, "subject": f"MAIC download DIED {len(recent)} times in 6 h — NOT restarting"}
+                "gave_up": True, "subject": f"MAIC {name} DIED {len(recent)} times in 6 h — NOT restarting"}
     return {"health": "died", "email": True, "restart": True,
-            "subject": "MAIC download DIED — restarting automatically"}
+            "subject": f"MAIC {name} DIED — restarting automatically"}
 
 
 def machine_report() -> str:
@@ -130,21 +137,20 @@ def short_log(lines: str, n: int = 6) -> str:
 
 
 def per_coin(series: dict) -> list[str]:
-    """One short line per venue+coin: trades % and order-book %."""
+    """One short line per venue+coin: % done for each kind (trades / orderbook / months)."""
     rows: dict = {}
     for key, c in series.items():
         venue, sym, kind = key.split()
         have, exp = c.get("ok", 0) + c.get("exists", 0), c.get("expected", 0) or 1
-        rows.setdefault((venue, sym), {})[kind] = (100 * have / exp, c.get("missing", 0), c.get("error", 0))
+        rows.setdefault((venue, sym), []).append((kind, 100 * have / exp, c.get("missing", 0), c.get("error", 0)))
     lines = []
     for (venue, sym) in sorted(rows):
-        t = rows[(venue, sym)].get("trades", (0, 0, 0)); b = rows[(venue, sym)].get("orderbook", (0, 0, 0))
-        extra = []
-        if t[1] + b[1]:
-            extra.append(f"{t[1] + b[1]} missing")
-        if t[2] + b[2]:
-            extra.append(f"{t[2] + b[2]} ERR")
-        lines.append(f"{venue} {sym.replace('USDT', '')}: trades {t[0]:.0f}% · book {b[0]:.0f}%"
+        parts = rows[(venue, sym)]
+        miss = sum(p[2] for p in parts); err = sum(p[3] for p in parts)
+        extra = ([f"{miss} missing"] if miss else []) + ([f"{err} ERR"] if err else [])
+        label = {"orderbook": "book"}
+        lines.append(f"{venue} {sym.replace('USDT', '')}: "
+                     + " · ".join(f"{label.get(k, k)} {pct:.0f}%" for k, pct, _, _ in sorted(parts, key=lambda p: p[0] != "trades"))
                      + (f" ({', '.join(extra)})" if extra else ""))
     return lines
 
@@ -159,9 +165,9 @@ def body(status: dict | None, verdict: dict, log_tail: str) -> str:
         mem = (s.get("rss_mb") or 0) / 1024
         parts += [
             f"{bar(frac)} {100 * frac:.0f}%",
-            f"{s.get('done', 0):,} / {total:,} files · stored {stored:,}",
+            f"{s.get('done', 0):,} / {total:,} {s.get('unit', 'files')} · stored {stored:,}",
             f"missing {s.get('missing', 0):,} · errors {s.get('error', 0):,}",
-            f"{s.get('files_per_s')} files/s · ~{s.get('eta_h')} h left · uses {mem:.1f} GB",
+            f"{s.get('rate_text') or str(s.get('files_per_s')) + ' files/s'} · ~{s.get('eta_h')} h left · uses {mem:.1f} GB",
         ]
         if s.get("series"):
             parts += [""] + per_coin(s["series"])
