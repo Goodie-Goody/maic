@@ -30,6 +30,8 @@ def _gcs():
                 # Newer google-auth tries an HTTPS route to the VM metadata server
                 # that fails certificate checks on some images; use the plain route.
                 os.environ.setdefault("GCE_METADATA_MTLS_MODE", "none")
+                import warnings  # Google's "Python 3.11 support ends 2027" notice: noise for now
+                warnings.filterwarnings("ignore", category=FutureWarning, module=r"google\..*")
                 from google.cloud import storage  # noqa: WPS433
                 client = storage.Client()
                 try:  # room for many parallel workers (default pool is 10)
