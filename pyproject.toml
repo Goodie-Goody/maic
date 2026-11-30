@@ -12,7 +12,7 @@ authors = [{ name = "Goodness Kalu" }]
 requires-python = ">=3.10"
 dependencies = [
   "polars>=1.0", "numpy", "scipy", "scikit-learn", "xgboost",
-  "hmmlearn", "statsmodels", "pyyaml", "requests", "zstandard",
+  "hmmlearn", "statsmodels", "pyyaml", "requests", "zstandard", "rich",
 ]
 
 [project.optional-dependencies]

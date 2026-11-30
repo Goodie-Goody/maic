@@ -218,6 +218,10 @@ def download_range(root: str, venues, symbols, kinds, start: date, end: date,
     t_start = time.monotonic()
     counts = {"ok": 0, "exists": 0, "missing": 0, "error": 0}
     recent_errors: list[str] = []
+    series: dict[str, dict] = {}            # "binance BTCUSDT trades" -> {"expected", "ok", ...}
+    for v, _, s, _, k, _, _ in jobs:
+        series.setdefault(f"{v} {s} {k}", {"expected": 0, "ok": 0, "exists": 0, "missing": 0, "error": 0})
+        series[f"{v} {s} {k}"]["expected"] += 1
 
     def report(i, finished=False):
         if on_progress is None:
@@ -228,10 +232,13 @@ def download_range(root: str, venues, symbols, kinds, start: date, end: date,
         on_progress({"done": i, "total": len(jobs), "already_stored": done_before, **counts,
                      "files_per_s": round(rate, 2),
                      "eta_h": round(left / rate / 3600, 2) if rate > 0 else None,
-                     "recent_errors": recent_errors[-5:], "finished": finished})
+                     "recent_errors": recent_errors[-5:], "finished": finished, "series": series})
 
     def tally(row):
         counts[row["status"]] = counts.get(row["status"], 0) + 1
+        key = f"{row['venue']} {row['symbol']} {row['kind']}"
+        if key in series:
+            series[key][row["status"]] = series[key].get(row["status"], 0) + 1
         if row["status"] == "error":
             recent_errors.append(row["detail"][:300])
 

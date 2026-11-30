@@ -10,6 +10,7 @@ pyyaml
 pytest
 requests
 zstandard
+rich
 
 # Optional: Google Cloud Storage access (gs:// paths)
 google-cloud-storage
