@@ -84,7 +84,8 @@ def render(status: dict | None, alive: bool, series: dict | None = None):
             have, exp = c.get("ok", 0) + c.get("exists", 0), c.get("expected", 0)
             pct = f" [dim]{100 * have / exp:.0f}%[/]" if exp else ""
             colour = "green" if exp and have >= exp - c.get("missing", 0) else "white"
-            cells.append(f"[{colour}]{have:,}[/]{pct}")
+            gap = f" [yellow]({c.get('missing', 0)} missing)[/]" if c.get("missing") else ""
+            cells.append(f"[{colour}]{have:,}[/]{pct}{gap}")
             miss += c.get("missing", 0); err += c.get("error", 0)
         table.add_row(venue, sym.replace("USDT", ""), *cells,
                       f"[yellow]{miss}[/]" if miss else "0", f"[red]{err}[/]" if err else "0")
