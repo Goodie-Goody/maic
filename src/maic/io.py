@@ -31,7 +31,13 @@ def _gcs():
                 # that fails certificate checks on some images; use the plain route.
                 os.environ.setdefault("GCE_METADATA_MTLS_MODE", "none")
                 from google.cloud import storage  # noqa: WPS433
-                _GCS_CLIENT = storage.Client()
+                client = storage.Client()
+                try:  # room for many parallel workers (default pool is 10)
+                    from requests.adapters import HTTPAdapter
+                    client._http.mount("https://", HTTPAdapter(pool_connections=64, pool_maxsize=64))
+                except Exception:
+                    pass
+                _GCS_CLIENT = client
     return _GCS_CLIENT
 
 
@@ -56,6 +62,18 @@ def exists(path: str) -> bool:
         bucket, blob = _split_gcs(path)
         return _gcs().bucket(bucket).blob(blob).exists()
     return Path(path).exists()
+
+
+def write_bytes(data: bytes, path: str) -> None:
+    """Store a file exactly as given (no decoding)."""
+    if _is_gcs(path):
+        bucket, blob = _split_gcs(path)
+        _gcs().bucket(bucket).blob(blob).upload_from_string(data, content_type="application/octet-stream")
+        return
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    tmp = Path(str(path) + ".part")
+    tmp.write_bytes(data)
+    tmp.replace(path)  # appears only when complete
 
 
 def read_parquet(path: str, columns: list[str] | None = None) -> pl.DataFrame:

@@ -87,3 +87,27 @@ def test_download_range_is_resumable_and_records_missing(tmp_path, monkeypatch):
     assert (m2["status"] == "exists").sum() == 23
     assert len(s.calls) == n_calls + 1               # only the missing hour is asked for again
     assert len(list(chd.raw_hours(str(tmp_path), "binance_spot", "trades", "BTCUSDT", d, d))) == 23
+
+
+def test_unwrap_stores_bytes_as_is_and_counts_rows():
+    import zstandard
+    raw = parquet_bytes(raw_trades_hour(ROOT_T0, n=37))
+    for payload in (raw, zstandard.ZstdCompressor().compress(raw)):
+        data, rows = chd.unwrap(payload)
+        assert data == raw and rows == 37
+    with pytest.raises(ValueError):
+        chd.unwrap(raw[:-10])                         # cut-off file is refused
+
+
+def test_downloaded_files_read_back_and_progress_is_reported(tmp_path, monkeypatch):
+    monkeypatch.setattr(chd.time, "sleep", lambda s: None)
+    d = date(2025, 7, 1)
+    files = {chd.remote_path("binance_spot", "trades", "BTCUSDT", d, h): parquet_bytes(raw_trades_hour(ROOT_T0, n=5))
+             for h in range(24)}
+    seen = []
+    client = chd.Client(api_key="K", session=FakeSession(files), min_interval_s=0)
+    chd.download_range(str(tmp_path), ["binance"], ["BTCUSDT"], ["trades"], d, d, workers=3,
+                       client=client, on_progress=seen.append)
+    assert seen[0]["done"] == 0 and seen[-1]["finished"] and seen[-1]["ok"] == 24
+    p = chd.local_path(str(tmp_path), "binance_spot", "trades", "BTCUSDT", d, 5)
+    assert pl.read_parquet(p).height == 5

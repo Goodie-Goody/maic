@@ -79,6 +79,25 @@ def decode(payload: bytes) -> pl.DataFrame:
     return pl.read_parquet(_io.BytesIO(payload))
 
 
+def unwrap(payload: bytes) -> tuple[bytes, int]:
+    """Parquet bytes ready to store as-is, plus the row count.
+
+    Only the file footer is read (schema + row count), never the whole table,
+    so memory stays small even for 4-million-row order-book hours.
+    """
+    if payload[:4] == ZSTD_MAGIC:
+        import zstandard
+        payload = zstandard.ZstdDecompressor().stream_reader(_io.BytesIO(payload)).read()
+    if payload[:4] != PARQUET_MAGIC or payload[-4:] != PARQUET_MAGIC:
+        raise ValueError(f"not a complete parquet file (starts with {payload[:8]!r})")
+    pl.read_parquet_schema(_io.BytesIO(payload))  # footer must parse
+    try:
+        rows = pl.scan_parquet(_io.BytesIO(payload)).select(pl.len()).collect().item()
+    except Exception:  # very old polars: fall back to a full read
+        rows = pl.read_parquet(_io.BytesIO(payload)).height
+    return payload, int(rows)
+
+
 def hours_between(start: date, end: date):
     """Every (day, hour) from start 00:00 to end 23:00 inclusive (UTC)."""
     d = start
@@ -150,9 +169,9 @@ class Client:
             payload = self.fetch(remote)
             if payload is None:
                 return DownloadResult(dest, "missing", detail=remote, seconds=time.monotonic() - t0)
-            df = decode(payload)
-            io.write_parquet(df, dest)
-            return DownloadResult(dest, "ok", rows=df.height, mb=len(payload) / 1e6,
+            data, rows = unwrap(payload)
+            io.write_bytes(data, dest)
+            return DownloadResult(dest, "ok", rows=rows, mb=len(payload) / 1e6,
                                   seconds=time.monotonic() - t0)
         except Exception as e:  # keep going; record the failure
             return DownloadResult(dest, "error", detail=f"{remote}: {e}", seconds=time.monotonic() - t0)
@@ -160,11 +179,13 @@ class Client:
 
 def download_range(root: str, venues, symbols, kinds, start: date, end: date,
                    workers: int = 1, client: Client | None = None,
-                   symbol_override: dict | None = None, hours=None) -> pl.DataFrame:
+                   symbol_override: dict | None = None, hours=None, on_progress=None) -> pl.DataFrame:
     """Download every hour in [start, end] for each venue x symbol x kind.
 
     Returns a manifest table (one row per file) and writes it to
     {root}/raw/_manifests/{timestamp}.parquet.
+    on_progress(dict) is called every 100 files and at the end (for the
+    status file the watchdog reads).
     """
     client = client or Client()
     if workers > 1 and not client.api_key:
@@ -195,6 +216,24 @@ def download_range(root: str, venues, symbols, kinds, start: date, end: date,
         client.session.mount("https://", adapter)
     rows = []
     t_start = time.monotonic()
+    counts = {"ok": 0, "exists": 0, "missing": 0, "error": 0}
+    recent_errors: list[str] = []
+
+    def report(i, finished=False):
+        if on_progress is None:
+            return
+        rate = i / max(time.monotonic() - t_start, 1e-9)
+        on_progress({"done": i, "total": len(jobs), "already_stored": done_before, **counts,
+                     "files_per_s": round(rate, 2),
+                     "eta_h": round((len(jobs) - i) / rate / 3600, 2) if rate > 0 else None,
+                     "recent_errors": recent_errors[-5:], "finished": finished})
+
+    def tally(row):
+        counts[row["status"]] = counts.get(row["status"], 0) + 1
+        if row["status"] == "error":
+            recent_errors.append(row["detail"][:300])
+
+    report(0)
 
     def run(job):
         v, ex, s, sym, k, d, h = job
@@ -208,19 +247,22 @@ def download_range(root: str, venues, symbols, kinds, start: date, end: date,
 
     if workers <= 1:
         for i, job in enumerate(jobs, 1):
-            rows.append(run(job))
+            rows.append(run(job)); tally(rows[-1])
             if i % 20 == 0:
                 log.info("---- %d / %d files done", i, len(jobs))
+                report(i)
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futures = [pool.submit(run, j) for j in jobs]
             for i, f in enumerate(as_completed(futures), 1):
-                rows.append(f.result())
+                rows.append(f.result()); tally(rows[-1])
                 if i % 100 == 0:
+                    report(i)
                     rate = i / max(time.monotonic() - t_start, 1e-9)
                     eta_h = (len(jobs) - i) / rate / 3600
                     log.info("---- %d / %d files done  (%.1f files/s, about %.1f h left)", i, len(jobs), rate, eta_h)
 
+    report(len(jobs), finished=True)
     manifest = pl.DataFrame(rows).sort("venue", "symbol", "kind", "date", "hour") if rows else pl.DataFrame()
     if rows:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
