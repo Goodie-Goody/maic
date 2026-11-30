@@ -182,7 +182,10 @@ def download_range(root: str, venues, symbols, kinds, start: date, end: date,
 
     log.info("%d files to check (%s x %s x %s, %s to %s)", len(jobs), venues, symbols, kinds, start, end)
     # One listing of what is already stored, instead of one lookup per file.
+    log.info("connecting to storage and listing files already stored ...")
+    t_list = time.monotonic()
     known = io.list_all(io.join(root, "raw"))
+    log.info("listing took %.1fs", time.monotonic() - t_list)
     done_before = sum(local_path(root, ex, k, sym, d, h) in known for _, ex, _, sym, k, d, h in jobs)
     log.info("%d already stored, %d to download", done_before, len(jobs) - done_before)
     # Let every worker keep its own connection open (default pool is 10).
