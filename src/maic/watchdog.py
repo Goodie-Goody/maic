@@ -195,7 +195,8 @@ def send_ntfy(topic: str, subject: str, text: str, email: str | None, health: st
         headers.pop("Email")
         r2 = requests.post(url, data=body, headers=headers, timeout=30)
         if r2.status_code < 400:
-            raise RuntimeError(f"phone push sent, but ntfy refused the email copy: {why}")
+            print(f"note: phone push sent, but ntfy refused the email copy: {why}")
+            return
         r = r2
     if r.status_code >= 400:
         raise RuntimeError(f"ntfy refused ({r.status_code}): {r.text.strip()[:300]}")
