@@ -140,9 +140,9 @@ class Client:
         raise RuntimeError(f"gave up on {path} after {self.max_retries} attempts")
 
     def download_hour(self, root: str, exchange_id: str, kind: str, symbol: str,
-                      day: date, hour: int) -> DownloadResult:
+                      day: date, hour: int, known: set | None = None) -> DownloadResult:
         dest = local_path(root, exchange_id, kind, symbol, day, hour)
-        if io.exists(dest):
+        if (dest in known) if known is not None else io.exists(dest):
             return DownloadResult(dest, "exists")
         remote = remote_path(exchange_id, kind, symbol, day, hour)
         t0 = time.monotonic()
@@ -181,11 +181,21 @@ def download_range(root: str, venues, symbols, kinds, start: date, end: date,
                         jobs.append((v, ex, s, sym, k, d, h))
 
     log.info("%d files to check (%s x %s x %s, %s to %s)", len(jobs), venues, symbols, kinds, start, end)
+    # One listing of what is already stored, instead of one lookup per file.
+    known = io.list_all(io.join(root, "raw"))
+    done_before = sum(local_path(root, ex, k, sym, d, h) in known for _, ex, _, sym, k, d, h in jobs)
+    log.info("%d already stored, %d to download", done_before, len(jobs) - done_before)
+    # Let every worker keep its own connection open (default pool is 10).
+    if workers > 1 and hasattr(client.session, "mount"):
+        from requests.adapters import HTTPAdapter
+        adapter = HTTPAdapter(pool_connections=workers, pool_maxsize=workers)
+        client.session.mount("https://", adapter)
     rows = []
+    t_start = time.monotonic()
 
     def run(job):
         v, ex, s, sym, k, d, h = job
-        r = client.download_hour(root, ex, k, sym, d, h)
+        r = client.download_hour(root, ex, k, sym, d, h, known=known)
         if r.status != "exists":
             log.info("%-8s %-8s %-9s %s %02d:00  %-7s %9s rows %7.1f MB %5.1fs %s", v, s, k, d, h, r.status,
                      f"{r.rows:,}", r.mb, r.seconds, r.detail if r.status == "error" else "")
@@ -203,8 +213,10 @@ def download_range(root: str, venues, symbols, kinds, start: date, end: date,
             futures = [pool.submit(run, j) for j in jobs]
             for i, f in enumerate(as_completed(futures), 1):
                 rows.append(f.result())
-                if i % 20 == 0:
-                    log.info("---- %d / %d files done", i, len(jobs))
+                if i % 100 == 0:
+                    rate = i / max(time.monotonic() - t_start, 1e-9)
+                    eta_h = (len(jobs) - i) / rate / 3600
+                    log.info("---- %d / %d files done  (%.1f files/s, about %.1f h left)", i, len(jobs), rate, eta_h)
 
     manifest = pl.DataFrame(rows).sort("venue", "symbol", "kind", "date", "hour") if rows else pl.DataFrame()
     if rows:

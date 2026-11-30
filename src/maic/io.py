@@ -11,9 +11,24 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
 from pathlib import Path
 
 import polars as pl
+
+
+_GCS_CLIENT = None
+_GCS_LOCK = threading.Lock()
+
+
+def _gcs():
+    """One shared GCS client (making a new one costs a credentials lookup, ~1 s)."""
+    global _GCS_CLIENT
+    if _GCS_CLIENT is None:
+        with _GCS_LOCK:
+            if _GCS_CLIENT is None:
+                        _GCS_CLIENT = _gcs()
+    return _GCS_CLIENT
 
 
 def _is_gcs(path: str) -> bool:
@@ -34,18 +49,16 @@ def join(*parts: str) -> str:
 
 def exists(path: str) -> bool:
     if _is_gcs(path):
-        from google.cloud import storage  # noqa: WPS433
         bucket, blob = _split_gcs(path)
-        return storage.Client().bucket(bucket).blob(blob).exists()
+        return _gcs().bucket(bucket).blob(blob).exists()
     return Path(path).exists()
 
 
 def read_parquet(path: str, columns: list[str] | None = None) -> pl.DataFrame:
     if _is_gcs(path):
-        from google.cloud import storage
         bucket, blob = _split_gcs(path)
         with tempfile.NamedTemporaryFile(suffix=".parquet", delete=False) as tmp:
-            storage.Client().bucket(bucket).blob(blob).download_to_filename(tmp.name)
+            _gcs().bucket(bucket).blob(blob).download_to_filename(tmp.name)
         try:
             return pl.read_parquet(tmp.name, columns=columns)
         finally:
@@ -55,12 +68,11 @@ def read_parquet(path: str, columns: list[str] | None = None) -> pl.DataFrame:
 
 def write_parquet(df: pl.DataFrame, path: str) -> None:
     if _is_gcs(path):
-        from google.cloud import storage
         bucket, blob = _split_gcs(path)
         with tempfile.NamedTemporaryFile(suffix=".parquet", delete=False) as tmp:
             df.write_parquet(tmp.name, compression="snappy")
         try:
-            storage.Client().bucket(bucket).blob(blob).upload_from_filename(tmp.name)
+            _gcs().bucket(bucket).blob(blob).upload_from_filename(tmp.name)
         finally:
             os.remove(tmp.name)
         return
@@ -68,13 +80,21 @@ def write_parquet(df: pl.DataFrame, path: str) -> None:
     df.write_parquet(path, compression="snappy")
 
 
+def list_all(prefix: str) -> set[str]:
+    """Every file path under a prefix, in one listing (fast resume checks)."""
+    if _is_gcs(prefix):
+        bucket, blob = _split_gcs(prefix)
+        return {f"gs://{bucket}/{b.name}" for b in _gcs().list_blobs(bucket, prefix=blob.rstrip("/") + "/")}
+    p = Path(prefix)
+    return {str(x) for x in p.rglob("*") if x.is_file()} if p.exists() else set()
+
+
 def list_parquet(prefix: str) -> list[str]:
     if _is_gcs(prefix):
-        from google.cloud import storage
         bucket, blob = _split_gcs(prefix)
         return sorted(
             f"gs://{bucket}/{b.name}"
-            for b in storage.Client().list_blobs(bucket, prefix=blob.rstrip("/") + "/")
+            for b in _gcs().list_blobs(bucket, prefix=blob.rstrip("/") + "/")
             if b.name.endswith(".parquet")
         )
     p = Path(prefix)
