@@ -139,9 +139,19 @@ def send_ntfy(topic: str, subject: str, text: str, email: str | None) -> None:
     headers = {"Title": subject}
     if email:
         headers["Email"] = email
-    r = requests.post(f"https://ntfy.sh/{topic}", data=text.encode("utf-8")[:3900],
-                      headers=headers, timeout=30)
-    r.raise_for_status()
+    url = f"https://ntfy.sh/{topic}"
+    body = text.encode("utf-8")[:3900]
+    r = requests.post(url, data=body, headers=headers, timeout=30)
+    if r.status_code >= 400 and email:
+        # email forwarding refused: still send the phone push, and say why
+        why = r.text.strip()[:300]
+        headers.pop("Email")
+        r2 = requests.post(url, data=body, headers=headers, timeout=30)
+        if r2.status_code < 400:
+            raise RuntimeError(f"phone push sent, but ntfy refused the email copy: {why}")
+        r = r2
+    if r.status_code >= 400:
+        raise RuntimeError(f"ntfy refused ({r.status_code}): {r.text.strip()[:300]}")
 
 
 def send_email(subject: str, text: str) -> None:
