@@ -27,7 +27,11 @@ def _gcs():
     if _GCS_CLIENT is None:
         with _GCS_LOCK:
             if _GCS_CLIENT is None:
-                        _GCS_CLIENT = _gcs()
+                # Newer google-auth tries an HTTPS route to the VM metadata server
+                # that fails certificate checks on some images; use the plain route.
+                os.environ.setdefault("GCE_METADATA_MTLS_MODE", "none")
+                from google.cloud import storage  # noqa: WPS433
+                _GCS_CLIENT = storage.Client()
     return _GCS_CLIENT
 
 
