@@ -136,9 +136,25 @@ def send_email(subject: str, text: str) -> None:
     msg = EmailMessage()
     msg["Subject"], msg["From"], msg["To"] = subject, user, to
     msg.set_content(text)
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as s:
-        s.login(user, pw.replace(" ", ""))
-        s.send_message(msg)
+    pw = pw.replace(" ", "")
+    errors = []
+    for port in (465, 587):  # SSL first, then STARTTLS
+        try:
+            if port == 465:
+                s = smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30)
+            else:
+                s = smtplib.SMTP("smtp.gmail.com", 587, timeout=30)
+                s.ehlo(); s.starttls(); s.ehlo()
+            with s:
+                s.login(user, pw)
+                s.send_message(msg)
+            return
+        except smtplib.SMTPAuthenticationError as e:
+            raise RuntimeError(f"Gmail refused the login for {user}: check the app password "
+                               f"(16 letters, made at myaccount.google.com/apppasswords). {e}") from e
+        except Exception as e:
+            errors.append(f"port {port}: {type(e).__name__}: {e}")
+    raise RuntimeError("could not send email; " + " | ".join(errors))
 
 
 def restart(status: dict, stderr_file: Path) -> int:
