@@ -70,8 +70,20 @@ def main():
     days = [date(int(ym[:4]), int(ym[5:]), a.day) for _, _, ym in months_between(date(2025, 7, 1), date(2026, 11, 28))]
     days = [date(2025, 6, 29)] + days
     jobs = [(sid, d) for sid in (a.only or SERIES) for d in days]
-    with ThreadPoolExecutor(16) as pool:
-        rows = list(pool.map(lambda j: check(a.root, *j), jobs))
+    from concurrent.futures import as_completed
+    from rich.progress import (BarColumn, MofNCompleteColumn, Progress, TextColumn,
+                               TimeElapsedColumn, TimeRemainingColumn)
+    rows = []
+    cols = [TextColumn("[bold]scanning days"), BarColumn(), MofNCompleteColumn(),
+            TextColumn("· elapsed"), TimeElapsedColumn(), TextColumn("· left"), TimeRemainingColumn(),
+            TextColumn("· {task.fields[last]}")]
+    with Progress(*cols) as bar, ThreadPoolExecutor(16) as pool:
+        task = bar.add_task("scan", total=len(jobs), last="")
+        futures = [pool.submit(check, a.root, *j) for j in jobs]
+        for f in as_completed(futures):
+            r = f.result()
+            rows.append(r)
+            bar.update(task, advance=1, last=f"{r['series']} {r['month']}")
     df = pl.DataFrame(rows)
     pl.Config.set_tbl_rows(400); pl.Config.set_tbl_width_chars(120)
     wide = df.with_columns(pl.format("{} {}", pl.col("snapshot_msgs"), pl.col("linked_share")).alias("cell")) \
