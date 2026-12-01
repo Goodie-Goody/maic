@@ -98,9 +98,9 @@ def decide(status: dict | None, alive: bool, state: dict, t: datetime,
                 "subject": f"MAIC {name} {100 * status['done'] / max(status['total'], 1):.0f}% done"}
     if len(recent) >= max_restarts:
         return {"health": "died", "email": not state.get("gave_up_notified"), "restart": False,
-                "gave_up": True, "subject": f"MAIC {name} DIED {len(recent)} times in 6 h — NOT restarting"}
+                "gave_up": True, "subject": f"MAIC {name} DIED {len(recent)} times in 6 h - NOT restarting"}
     return {"health": "died", "email": True, "restart": True,
-            "subject": f"MAIC {name} DIED — restarting automatically"}
+            "subject": f"MAIC {name} DIED - restarting automatically"}
 
 
 def machine_report() -> str:
@@ -187,7 +187,9 @@ def send_ntfy(topic: str, subject: str, text: str, email: str | None, health: st
     """Send via ntfy.sh over plain HTTPS: a phone push (ntfy app, subscribe to
     the topic) and, if `email` is given, an email copy forwarded by ntfy."""
     import requests
-    headers = {"Title": subject}
+    # HTTP headers must be latin-1: swap dashes/arrows, drop anything else odd
+    safe = subject.replace("—", "-").replace("–", "-").replace("→", "->")
+    headers = {"Title": safe.encode("latin-1", "replace").decode("latin-1")}
     if health in TAGS:
         headers["Tags"], headers["Priority"] = TAGS[health]
     if email:

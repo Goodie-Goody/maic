@@ -45,3 +45,20 @@ def test_phone_message_is_short_and_has_per_coin_lines():
     assert "Last log lines" not in text                      # digests skip the log
     died = wd.body(s, {"health": "died", "restart": True}, "2026-11-30 14:23:17,837 WARNING   pool  full")
     assert "14:23 WARNING pool full" in died and "Restarted" in died
+
+
+def test_ntfy_title_is_latin1_safe(monkeypatch):
+    sent = {}
+
+    class R:
+        status_code, text = 200, ""
+
+    def fake_post(url, data, headers, timeout):
+        sent.update(headers)
+        headers["Title"].encode("latin-1")                  # would raise before the fix
+        return R()
+
+    import requests
+    monkeypatch.setattr(requests, "post", fake_post)
+    wd.send_ntfy("t", "MAIC features DIED — restarting → now", "body ✅", None, "died")
+    assert sent["Title"] == "MAIC features DIED - restarting -> now" and sent["Priority"] == "urgent"
