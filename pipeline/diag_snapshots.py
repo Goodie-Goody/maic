@@ -1,8 +1,10 @@
 """When does each series' order book carry snapshots and sequence links?
 
-For every series and month, reads 3 hours of the 15th (00:00, 08:00, 16:00)
-and reports: snapshot messages, share of updates with a 'previous id' link,
-and whether order_count exists. Read-only; ~5 minutes.
+For every series and month, reads all 24 hours of one day (the 15th) and
+reports: snapshot messages that day, and the share of update messages whose
+ids chain onto the previous message (by prev id, first id = last+1, or
+final id = last+1) — i.e. whether a dropped message could be detected.
+Read-only; ~10 minutes.
 
     .venv/bin/python pipeline/diag_snapshots.py [--only okx.SOLUSDT ...] [--day 15]
 """
@@ -26,26 +28,37 @@ from maic.data.feature_jobs import months_between  # noqa: E402
 SERIES = [f"{v}.{s}" for v in ("binance", "bybit", "okx") for s in ("BTCUSDT", "ETHUSDT", "SOLUSDT")]
 
 
+COLS = ["event_time", "event_type", "first_update_id", "final_update_id", "prev_final_update_id"]
+
+
 def check(root, sid, d):
     venue, symbol = sid.split(".")
     ex = VENUES[venue]
-    snaps, linked, upd, oc, found = 0, 0, 0, False, 0
-    for h in (0, 8, 16):
+    frames = []
+    for h in range(24):
         p = local_path(root, ex, "orderbook", venue_symbol(ex, symbol), d, h)
         try:
             df = io.read_parquet(p)
         except Exception:
             continue
-        found += 1
-        oc = oc or "order_count" in df.columns
-        m = df.unique(["event_time", "event_type", "final_update_id"], maintain_order=True)
-        snaps += m.filter(pl.col("event_type") == "snapshot").height
-        u = m.filter(pl.col("event_type") != "snapshot")
-        upd += u.height
-        if "prev_final_update_id" in u.columns:
-            linked += u["prev_final_update_id"].is_not_null().sum()
-    return {"series": sid, "month": d.strftime("%Y-%m"), "hours_read": found, "snapshot_msgs": snaps,
-            "linked_share": round(linked / upd, 3) if upd else None, "order_count": oc}
+        frames.append(df.select([c for c in COLS if c in df.columns]))
+    if not frames:
+        return {"series": sid, "month": d.strftime("%Y-%m"), "hours_read": 0, "snapshot_msgs": 0, "linked_share": None}
+    df = pl.concat(frames, how="diagonal")
+    # one row per message, in file order
+    m = df.unique(["event_time", "event_type", "final_update_id"], maintain_order=True)
+    last = pl.col("final_update_id").shift(1)
+    m = m.with_columns(
+        ((pl.col("prev_final_update_id") == last) if "prev_final_update_id" in m.columns else pl.lit(False))
+        .fill_null(False).alias("by_prev"),
+        ((pl.col("first_update_id") == last + 1) if "first_update_id" in m.columns else pl.lit(False))
+        .fill_null(False).alias("by_first"),
+        (pl.col("final_update_id") == last + 1).fill_null(False).alias("by_final"))
+    u = m.filter(pl.col("event_type") != "snapshot").slice(1)
+    linked = (u["by_prev"] | u["by_first"] | u["by_final"]).sum()
+    return {"series": sid, "month": d.strftime("%Y-%m"), "hours_read": len(frames),
+            "snapshot_msgs": m.filter(pl.col("event_type") == "snapshot").height,
+            "linked_share": round(linked / u.height, 3) if u.height else None}
 
 
 def main():
@@ -63,7 +76,7 @@ def main():
     pl.Config.set_tbl_rows(400); pl.Config.set_tbl_width_chars(120)
     wide = df.with_columns(pl.format("{} {}", pl.col("snapshot_msgs"), pl.col("linked_share")).alias("cell")) \
         .pivot(on="series", index="month", values="cell").sort("month")
-    print("cell = snapshot messages in 3 hours, then share of updates linked to the previous one")
+    print("cell = snapshot messages on that day (24 h), then share of updates chained to the previous message")
     print(wide)
     first = df.filter(pl.col("snapshot_msgs") > 0).group_by("series").agg(pl.col("month").min().alias("first_month_with_snapshots"))
     print(first.sort("series"))
