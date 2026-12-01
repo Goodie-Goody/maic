@@ -42,10 +42,22 @@ class BookState:
     n_rows: int = 0
 
 
+def photo_schema(depth_bps=DEPTH_BPS) -> dict:
+    """Column types of a photo (besides time), so an hour with no valid book
+    (e.g. no snapshot yet) still has every column, just empty."""
+    sch = {"valid": pl.Boolean, "best_bid": pl.Float64, "best_ask": pl.Float64, "mid": pl.Float64,
+           "spread_bps": pl.Float64, "crossed": pl.Boolean, "n_bid_levels": pl.Int64, "n_ask_levels": pl.Int64,
+           "reach_bps": pl.Float64}
+    for k in depth_bps:
+        sch[f"bid_{k}"] = pl.Float64
+        sch[f"ask_{k}"] = pl.Float64
+    return sch
+
+
 def _photo(state: BookState, depth_bps=DEPTH_BPS) -> dict:
     out = {"valid": state.valid and bool(state.bids) and bool(state.asks)}
     if not out["valid"]:
-        return out
+        return out                                  # other columns filled as null by replay()
     bp = np.fromiter(state.bids.keys(), float); bq = np.fromiter(state.bids.values(), float)
     ap = np.fromiter(state.asks.keys(), float); aq = np.fromiter(state.asks.values(), float)
     bb, ba = bp.max(), ap.min()
@@ -133,7 +145,10 @@ def replay(book: pl.DataFrame, sample_seconds: float = 1.0, start: datetime | No
         next_t += step
     if not photos:
         return pl.DataFrame(), state
-    return pl.DataFrame(photos, infer_schema_length=None), state
+    sch = photo_schema(depth_bps)
+    df = pl.DataFrame(photos, infer_schema_length=None)
+    return df.with_columns([pl.col(c).cast(t) if c in df.columns else pl.lit(None, dtype=t).alias(c)
+                            for c, t in sch.items()]), state
 
 
 def photos_to_bars(photos: pl.DataFrame, bar_seconds: int = 60, depth_bps=DEPTH_BPS) -> pl.DataFrame:

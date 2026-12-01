@@ -173,3 +173,13 @@ def test_replay_in_slices_matches_whole(monkeypatch):
     monkeypatch.setattr(bk, "CHUNK_ROWS", 7)                 # messages straddle slice edges
     sliced, s2 = bk.replay(b, 1.0)
     assert whole.equals(sliced) and (s1.n_rows, s1.n_snapshots, s1.n_gaps) == (s2.n_rows, s2.n_snapshots, s2.n_gaps)
+
+
+def test_hour_without_snapshot_gives_empty_book_bars_not_a_crash():
+    """Updates only, no snapshot yet: every photo is invalid, bars still have all columns."""
+    b = normalize_book(raw_book_hour(ROOT_T0, n_updates=300, levels=10))
+    b = b.filter(pl.col("event_type") != "snapshot")
+    photos, st = replay(b, 1.0)
+    assert not photos["valid"].any() and "bid_1" in photos.columns and photos["bid_1"].dtype == pl.Float64
+    bars = photos_to_bars(photos, 60)
+    assert bars["qc_book_valid_frac"].max() == 0 and bars["book_depth_2bps_min"].null_count() == bars.height
