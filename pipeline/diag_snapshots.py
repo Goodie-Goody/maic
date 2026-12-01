@@ -4,7 +4,8 @@ For every series and month, reads all 24 hours of one day (the 15th) and
 reports: snapshot messages that day, and the share of update messages whose
 ids chain onto the previous message (by prev id, first id = last+1, or
 final id = last+1) — i.e. whether a dropped message could be detected.
-Read-only; ~10 minutes.
+Read-only; ~10-20 minutes; first results after a minute or two
+(each step reads a whole day).
 
     .venv/bin/python pipeline/diag_snapshots.py [--only okx.SOLUSDT ...] [--day 15]
 """
@@ -41,12 +42,13 @@ def check(root, sid, d):
             df = io.read_parquet(p)
         except Exception:
             continue
-        frames.append(df.select([c for c in COLS if c in df.columns]))
+        df = df.select([c for c in COLS if c in df.columns])
+        # keep one row per message (a message has many price rows): small in memory
+        frames.append(df.unique(["event_time", "event_type", "final_update_id"], maintain_order=True))
+        del df
     if not frames:
         return {"series": sid, "month": d.strftime("%Y-%m"), "hours_read": 0, "snapshot_msgs": 0, "linked_share": None}
-    df = pl.concat(frames, how="diagonal")
-    # one row per message, in file order
-    m = df.unique(["event_time", "event_type", "final_update_id"], maintain_order=True)
+    m = pl.concat(frames, how="diagonal")
     last = pl.col("final_update_id").shift(1)
     m = m.with_columns(
         ((pl.col("prev_final_update_id") == last) if "prev_final_update_id" in m.columns else pl.lit(False))
@@ -66,6 +68,7 @@ def main():
     ap.add_argument("--root", default="gs://maic-v2-data/maic_v2")
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--day", type=int, default=15)
+    ap.add_argument("--threads", type=int, default=6, help="parallel reads (each holds one hour in memory)")
     a = ap.parse_args()
     days = [date(int(ym[:4]), int(ym[5:]), a.day) for _, _, ym in months_between(date(2025, 7, 1), date(2026, 11, 28))]
     days = [date(2025, 6, 29)] + days
@@ -77,7 +80,7 @@ def main():
     cols = [TextColumn("[bold]scanning days"), BarColumn(), MofNCompleteColumn(),
             TextColumn("· elapsed"), TimeElapsedColumn(), TextColumn("· left"), TimeRemainingColumn(),
             TextColumn("· {task.fields[last]}")]
-    with Progress(*cols) as bar, ThreadPoolExecutor(16) as pool:
+    with Progress(*cols) as bar, ThreadPoolExecutor(a.threads) as pool:
         task = bar.add_task("scan", total=len(jobs), last="")
         futures = [pool.submit(check, a.root, *j) for j in jobs]
         for f in as_completed(futures):

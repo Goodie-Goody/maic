@@ -40,7 +40,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--status-file", default=str(REPO / "logs" / "download_status.json"))
     ap.add_argument("--state-file", help="default: next to the status file, e.g. logs/download_watchdog.json")
-    ap.add_argument("--log-file", default=str(REPO / "logs" / "download.log"))
+    ap.add_argument("--log-file", help="default: logs/<job>.log, matching the status file")
     ap.add_argument("--digest-hours", type=float, default=3)
     ap.add_argument("--stall-minutes", type=int, default=20)
     ap.add_argument("--no-restart", action="store_true")
@@ -62,6 +62,8 @@ def main():
     status = json.loads(status_path.read_text()) if status_path.exists() else None
     state = json.loads(state_path.read_text()) if state_path.exists() else {}
     t = wd.now()
+    log_file = Path(args.log_file) if args.log_file else \
+        status_path.with_name(status_path.stem.replace("_status", "") + ".log")
     script = wd.script_of(status)
     alive = wd.pid_alive(status.get("pid"), script) if status else False
     if status and not alive and wd.other_downloader_running(script):
@@ -77,7 +79,7 @@ def main():
         print(f"restarted, new pid {pid}")
     if v["email"]:
         try:
-            wd.send_email(v["subject"], wd.body(status, v, tail(Path(args.log_file))), v["health"])
+            wd.send_email(v["subject"], wd.body(status, v, tail(log_file)), v["health"])
             if v.get("digest"):
                 state["last_digest"] = t.isoformat()
             if v.get("mark_finished"):
