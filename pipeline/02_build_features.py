@@ -61,7 +61,25 @@ def write_status(path: Path, doc: dict):
     tmp.replace(path)
 
 
+def clean_stale_tmp(max_age_h: float = 1.0):
+    """Remove scratch files left by killed workers (they live in RAM, /dev/shm)."""
+    if not io.TMP_DIR:
+        return
+    cutoff = time.time() - max_age_h * 3600
+    n = 0
+    for p in Path(io.TMP_DIR).glob("tmp*.parquet"):
+        try:
+            if p.stat().st_mtime < cutoff:
+                p.unlink()
+                n += 1
+        except OSError:
+            pass
+    if n:
+        log.info("removed %d stale scratch files from %s", n, io.TMP_DIR)
+
+
 def main_study(args, cfg):
+    clean_stale_tmp()
     series = args.only or cfg.assets
     data_root = args.data_root or cfg.data_root
     if "YOUR_BUCKET" in data_root:
