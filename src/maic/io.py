@@ -92,6 +92,19 @@ def _read_local(path: str, columns, only_existing: bool) -> pl.DataFrame:
     return pl.read_parquet(path, columns=columns)
 
 
+def with_local_copy(path: str, fn):
+    """Call fn(local_path) on a local copy of the file (downloaded if gs://)."""
+    if _is_gcs(path):
+        bucket, blob = _split_gcs(path)
+        with tempfile.NamedTemporaryFile(suffix=".parquet", delete=False) as tmp:
+            _gcs().bucket(bucket).blob(blob).download_to_filename(tmp.name)
+        try:
+            return fn(tmp.name)
+        finally:
+            os.remove(tmp.name)
+    return fn(path)
+
+
 def read_parquet(path: str, columns: list[str] | None = None, only_existing: bool = False) -> pl.DataFrame:
     """Read a parquet file (local or gs://). With only_existing, columns the
     file lacks are silently left out (venues differ slightly)."""

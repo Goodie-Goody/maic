@@ -20,7 +20,7 @@ import polars as pl
 from maic import io
 from maic.config import FeatureConfig
 from maic.data.cryptohftdata import VENUES, raw_hours, venue_symbol
-from maic.data.normalize import drop_top_of_book_snapshots, normalize_book, normalize_trades
+from maic.data.normalize import drop_top_of_book_snapshots, normalize_book, normalize_trades, read_book_file
 from maic.features.book import BookState, photos_to_bars, replay
 from maic.features.build import bars_to_features, regularize_bars, trades_to_bars
 from maic.timegrid import seconds_to_bars
@@ -199,10 +199,10 @@ def build_series(root: str, venue: str, symbol: str, start: date, end: date,
         book_bars = []
         stats["book_hour_breaks"] = 0
         hours_b = list(raw_hours(root, ex, "orderbook", vsym, book_start or start, end, known))
-        for (d, h, path), raw in zip(hours_b, _prefetch([x[2] for x in hours_b], _reader(BOOK_COLS))):
+        # order books: no prefetch (a busy hour is several GB as text); read + convert streaming
+        for d, h, path in hours_b:
             hour_start = datetime(d.year, d.month, d.day, h, tzinfo=timezone.utc)
-            rows = normalize_book(raw)
-            del raw
+            rows = io.with_local_copy(path, read_book_file)
             rows, n_tob = drop_top_of_book_snapshots(rows)
             stats["book_tob_snapshots_dropped"] = stats.get("book_tob_snapshots_dropped", 0) + n_tob
             chk = raw_hour_check("orderbook", rows, hour_start)

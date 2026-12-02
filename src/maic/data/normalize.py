@@ -47,6 +47,28 @@ def normalize_trades(df: pl.DataFrame) -> pl.DataFrame:
     return out.sort("time", maintain_order=True)
 
 
+def _book_exprs(tcol: str, have) -> list:
+    opt = lambda c: (pl.col(c).cast(pl.Int64) if c in have else pl.lit(None, pl.Int64)).alias(c)  # noqa: E731
+    return [to_datetime_us(tcol).alias("time"), pl.col("event_type").cast(pl.String), pl.col("side").cast(pl.String),
+            pl.col("price").cast(pl.Float64), pl.col("quantity").cast(pl.Float64).alias("qty"),
+            opt("first_update_id"), opt("final_update_id"), opt("prev_final_update_id")]
+
+
+def read_book_file(local_path: str) -> pl.DataFrame:
+    """Read + normalise one raw order-book parquet file in a streaming way:
+    the text price/quantity columns are converted batch by batch, so the
+    whole file never sits in memory as text (a busy hour can be 10M rows).
+    Same output as normalize_book(pl.read_parquet(path))."""
+    have = pl.read_parquet_schema(local_path)
+    for tcol in ("event_time", "transaction_time", "received_time"):
+        if tcol not in have:
+            continue
+        df = pl.scan_parquet(local_path).select(_book_exprs(tcol, have)).collect(engine="streaming")
+        if df.height == 0 or df["time"].null_count() < df.height:
+            return df
+    raise ValueError("no usable time column in order-book file")
+
+
 def normalize_book(df: pl.DataFrame) -> pl.DataFrame:
     tcol = _pick_time(df, ["event_time", "transaction_time", "received_time"])
     opt = lambda c: (pl.col(c).cast(pl.Int64) if c in df.columns else pl.lit(None, pl.Int64)).alias(c)  # noqa: E731
