@@ -222,5 +222,18 @@ def _rss_mb():
 
 
 def init_worker(threads: int = 1):
+    """Runs at the start of every worker process.
+
+    Asks Linux to kill this worker if the main process dies (e.g. `pkill -f
+    02_build_features`): otherwise workers keep running as orphans, burning
+    CPU and memory and writing results nobody is waiting for."""
     os.environ["POLARS_MAX_THREADS"] = str(threads)
     os.environ.setdefault("GCE_METADATA_MTLS_MODE", "none")
+    try:
+        import ctypes
+        import signal
+        ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, signal.SIGKILL)   # PR_SET_PDEATHSIG
+        if os.getppid() == 1:                                             # parent already gone
+            os._exit(1)
+    except OSError:
+        pass

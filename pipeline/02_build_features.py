@@ -47,7 +47,7 @@ import polars as pl  # noqa: E402
 
 from maic import io  # noqa: E402
 from maic.config import load_config  # noqa: E402
-from maic.data.feature_jobs import feature_path, months_between, run_job, state_path  # noqa: E402
+from maic.data.feature_jobs import feature_path, init_worker, months_between, run_job, state_path  # noqa: E402
 from maic.data.series import split_series_id  # noqa: E402
 from maic.features.build import build_features  # noqa: E402
 
@@ -142,7 +142,8 @@ def main_study(args, cfg):
         status(i)
 
     while queue or running:
-        pool = ProcessPoolExecutor(max_workers=n_workers, mp_context=ctx, max_tasks_per_child=4)
+        pool = ProcessPoolExecutor(max_workers=n_workers, mp_context=ctx, max_tasks_per_child=4,
+                                   initializer=init_worker)
         try:
             for job in list(running.values()):            # resubmit what a broken pool lost
                 running = {k: v for k, v in running.items() if v is not job}
