@@ -54,11 +54,14 @@ def save_state(state: BookState, path: str) -> None:
     import numpy as np
     bp = np.fromiter(state.bids.keys(), float); bq = np.fromiter(state.bids.values(), float)
     ap = np.fromiter(state.asks.keys(), float); aq = np.fromiter(state.asks.values(), float)
+    bt = np.array([state.bids_t.get(p, -1) for p in bp.tolist()], dtype=np.int64)
+    at = np.array([state.asks_t.get(p, -1) for p in ap.tolist()], dtype=np.int64)
     eh = -1 if state.expected_hour is None else int(state.expected_hour.timestamp() * 1e6)
     scal = np.array([int(state.valid), -1 if state.last_final_id is None else state.last_final_id,
-                     state.n_snapshots, state.n_gaps, state.n_rows, state.last_snapshot_us, eh], dtype=np.int64)
+                     state.n_snapshots, state.n_gaps, state.n_rows, state.last_snapshot_us, eh,
+                     state.heal_until_us, state.n_repairs, state.n_heals], dtype=np.int64)
     buf = _io.BytesIO()
-    np.savez(buf, bp=bp, bq=bq, ap=ap, aq=aq, scal=scal)
+    np.savez(buf, bp=bp, bq=bq, ap=ap, aq=aq, bt=bt, at=at, scal=scal)
     io.write_bytes(buf.getvalue(), path)
 
 
@@ -67,11 +70,15 @@ def load_state(path: str) -> BookState:
     import numpy as np
     z = np.load(_io.BytesIO(io.read_bytes(path)))
     s = z["scal"]
-    return BookState(bids=dict(zip(z["bp"].tolist(), z["bq"].tolist())),
-                     asks=dict(zip(z["ap"].tolist(), z["aq"].tolist())),
+    extra = s[7:10].tolist() if len(s) >= 10 else [-1, 0, 0]
+    bp, ap = z["bp"].tolist(), z["ap"].tolist()
+    return BookState(bids=dict(zip(bp, z["bq"].tolist())), asks=dict(zip(ap, z["aq"].tolist())),
+                     bids_t=dict(zip(bp, z["bt"].tolist())) if "bt" in z else {},
+                     asks_t=dict(zip(ap, z["at"].tolist())) if "at" in z else {},
                      valid=bool(s[0]), last_final_id=None if s[1] == -1 else int(s[1]),
                      n_snapshots=int(s[2]), n_gaps=int(s[3]), n_rows=int(s[4]), last_snapshot_us=int(s[5]),
-                     expected_hour=None if s[6] == -1 else datetime.fromtimestamp(s[6] / 1e6, tz=timezone.utc))
+                     expected_hour=None if s[6] == -1 else datetime.fromtimestamp(s[6] / 1e6, tz=timezone.utc),
+                     heal_until_us=int(extra[0]), n_repairs=int(extra[1]), n_heals=int(extra[2]))
 
 
 def _mean(df: pl.DataFrame, col: str):
@@ -114,6 +121,7 @@ def month_quality(feats: pl.DataFrame, stats: dict) -> dict:
                  raw_backwards_share_max=max(r.get("backwards_share", 0) for r in raw),
                  raw_dup_trade_ids=sum(r.get("dup_trade_ids", 0) for r in raw))
     q.update({k: stats.get(k) for k in ("trade_hours", "book_hours", "book_hour_breaks", "book_gaps",
+                                         "book_heals", "book_repairs", "book_tob_snapshots_dropped",
                                          "book_snapshots", "book_rows")})
     return q
 
@@ -122,6 +130,12 @@ def run_job(job: dict) -> dict:
     """Build and store one series-month. Never raises: errors come back in the result."""
     t0 = time.monotonic()
     sid, ym = job["sid"], job["ym"]
+    kill = os.environ.get("MAIC_TEST_KILL_ONCE")        # tests only: "sid ym marker-file"
+    if kill:
+        k_sid, k_ym, marker = kill.split()
+        if (k_sid, k_ym) == (sid, ym) and not os.path.exists(marker):
+            open(marker, "w").close()
+            os._exit(9)                                  # like being killed for memory
     out = {"sid": sid, "ym": ym, "status": "ok", "seconds": 0.0}
     try:
         venue, symbol = split_series_id(sid)

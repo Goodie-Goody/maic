@@ -47,6 +47,11 @@ class BookState:
     n_rows: int = 0
     last_snapshot_us: int = -1          # time of the last snapshot (µs since epoch), -1 = none yet
     expected_hour: datetime | None = None   # next hour file expected (carried across months)
+    bids_t: dict = field(default_factory=dict)   # price -> time (µs) the level last changed
+    asks_t: dict = field(default_factory=dict)
+    heal_until_us: int = -1             # self-healing: book not trusted before this time
+    n_repairs: int = 0                  # crossed-book repairs (phantom levels removed)
+    n_heals: int = 0                    # gaps healed instead of waiting for a snapshot
 
 
 def photo_schema(depth_bps=DEPTH_BPS) -> dict:
@@ -160,13 +165,13 @@ def replay_reference(book: pl.DataFrame, sample_seconds: float = 1.0, start: dat
                             for c, t in sch.items()]), state
 
 
-def _typed(levels):
-    from maic.features.book_fast import new_side
+def _typed(levels, times=False):
+    from maic.features.book_fast import new_side, new_times
     if type(levels).__name__ == "Dict" and type(levels).__module__.startswith("numba"):
         return levels
-    d = new_side()
+    d = new_times() if times else new_side()
     for p, q in levels.items():
-        d[float(p)] = float(q)
+        d[float(p)] = int(q) if times else float(q)
     return d
 
 
@@ -177,13 +182,18 @@ def _ids(book: pl.DataFrame, col: str) -> np.ndarray:
 
 def replay(book: pl.DataFrame, sample_seconds: float = 1.0, start: datetime | None = None,
            end: datetime | None = None, state: BookState | None = None,
-           depth_bps=DEPTH_BPS) -> tuple[pl.DataFrame, BookState]:
+           depth_bps=DEPTH_BPS, heal_seconds: float = 0.0, repair: bool = False,
+           chain_mode: int = 0) -> tuple[pl.DataFrame, BookState]:
     """Replay normalised book rows and return one photo per sample time (compiled).
 
     Same contract as replay_reference: ``state`` carries the book across
     calls; sample times are multiples of ``sample_seconds`` in [start, end).
+    With the defaults it gives exactly the reference's photos. Options (see
+    book_fast): heal_seconds > 0 = self-heal after a lost message instead of
+    waiting for a snapshot; repair = remove phantom levels when the book is
+    crossed; chain_mode 1 = ids link by final id + 1 (Bybit).
     """
-    from maic.features.book_fast import replay_kernel
+    from maic.features.book_fast import N_SCAL, replay_kernel
     state = state or BookState()
     if book.is_empty() and (start is None or end is None):
         return pl.DataFrame(), state
@@ -202,8 +212,11 @@ def replay(book: pl.DataFrame, sample_seconds: float = 1.0, start: datetime | No
     out_valid = np.zeros(n_out, np.bool_)
     out_crossed = np.zeros(n_out, np.bool_)
     state.bids, state.asks = _typed(state.bids), _typed(state.asks)
-    scal = np.array([1 if state.valid else 0, -1 if state.last_final_id is None else state.last_final_id,
-                     0, 0, 0, 0, 0, state.n_snapshots, state.n_gaps, state.last_snapshot_us], dtype=np.int64)
+    state.bids_t, state.asks_t = _typed(state.bids_t, True), _typed(state.asks_t, True)
+    scal = np.zeros(N_SCAL, dtype=np.int64)
+    scal[:10] = [1 if state.valid else 0, -1 if state.last_final_id is None else state.last_final_id,
+                 0, 0, 0, 0, 0, state.n_snapshots, state.n_gaps, state.last_snapshot_us]
+    scal[10:13] = [state.heal_until_us, state.n_repairs, state.n_heals]
     n = book.height
     et = (book["event_type"] == "snapshot").cast(pl.Int8).to_numpy() if n else np.zeros(0, np.int8)
     sd = (book["side"] == "bid").cast(pl.Int8).to_numpy() if n else np.zeros(0, np.int8)
@@ -211,11 +224,13 @@ def replay(book: pl.DataFrame, sample_seconds: float = 1.0, start: datetime | No
     qt = book["qty"].cast(pl.Float64).to_numpy() if n else np.zeros(0)
     j, _ = replay_kernel(t_us.astype(np.int64), et, sd, pr, qt, _ids(book, "first_update_id"),
                          _ids(book, "final_update_id"), _ids(book, "prev_final_update_id"),
-                         state.bids, state.asks, scal, t0, step, t_end, bands,
-                         out_t, out_f, out_i, out_valid, out_crossed)
+                         state.bids, state.asks, state.bids_t, state.asks_t, scal, t0, step, t_end, bands,
+                         out_t, out_f, out_i, out_valid, out_crossed,
+                         int(round(heal_seconds * 1e6)), bool(repair), int(chain_mode))
     state.valid = bool(scal[0])
     state.last_final_id = None if scal[1] == -1 else int(scal[1])
     state.n_snapshots, state.n_gaps, state.last_snapshot_us = int(scal[7]), int(scal[8]), int(scal[9])
+    state.heal_until_us, state.n_repairs, state.n_heals = int(scal[10]), int(scal[11]), int(scal[12])
     state.n_rows += n
     if j == 0:
         return pl.DataFrame(), state

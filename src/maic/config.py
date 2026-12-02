@@ -36,6 +36,9 @@ class FeatureConfig:
     windows_s: tuple[int, ...] = DEFAULT_FEATURE_WINDOWS_S
     log_return_clip: float = 0.5
     include_size_hhi: bool = True
+    # order-book rebuild (see features/book_fast.py)
+    book_heal_seconds: float = 600.0   # after a lost message, distrust the book this long, then trust it again
+    book_repair: bool = True           # remove phantom levels when the book is crossed
 
 
 @dataclass

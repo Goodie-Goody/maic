@@ -183,3 +183,15 @@ def test_hour_without_snapshot_gives_empty_book_bars_not_a_crash():
     assert not photos["valid"].any() and "bid_1" in photos.columns and photos["bid_1"].dtype == pl.Float64
     bars = photos_to_bars(photos, 60)
     assert bars["qc_book_valid_frac"].max() == 0 and bars["book_depth_2bps_min"].null_count() == bars.height
+
+
+def test_quarter_hour_pieces_give_the_same_features(tmp_path, monkeypatch):
+    from maic.data import series as sr
+    root = str(tmp_path)
+    write_fake_store(root, hours=3)
+    cfg = FeatureConfig(bar_seconds=60, windows_s=(60, 300))
+    whole, _ = build_series(root, "binance", "BTCUSDT", ROOT_T0.date(), ROOT_T0.date(), cfg)
+    monkeypatch.setattr(sr, "BIG_HOUR_ROWS", 10)
+    pieces, _ = build_series(root, "binance", "BTCUSDT", ROOT_T0.date(), ROOT_T0.date(), cfg)
+    cols = [c for c in whole.columns if c.startswith(("book_", "qc_book"))]
+    assert whole.select(cols).equals(pieces.select(cols))

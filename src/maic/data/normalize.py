@@ -58,3 +58,30 @@ def normalize_book(df: pl.DataFrame) -> pl.DataFrame:
         pl.col("quantity").cast(pl.Float64).alias("qty"),
         opt("first_update_id"), opt("final_update_id"), opt("prev_final_update_id"),
     )  # NOT re-sorted: the file order is the order to apply updates in
+
+
+MIN_SNAPSHOT_ROWS = 20
+
+
+def drop_top_of_book_snapshots(book: pl.DataFrame, min_rows: int = MIN_SNAPSHOT_ROWS) -> tuple[pl.DataFrame, int]:
+    """Remove "snapshot" messages too small to be a full book.
+
+    Some early Bybit files interleave a top-of-book feed (a 3-level
+    "snapshot" every 10-20 ms, its own id sequence) with the deep book's
+    updates. Treating those as snapshots wipes the deep book to 3 levels many
+    times a second. A real full-book snapshot has dozens to thousands of rows,
+    so any snapshot message with fewer than ``min_rows`` rows is dropped.
+    Returns (book, number of messages dropped).
+    """
+    if book.is_empty() or "event_type" not in book.columns:
+        return book, 0
+    key = ["time", "event_type", "final_update_id"]
+    snap = book.filter(pl.col("event_type") == "snapshot")
+    if snap.is_empty():
+        return book, 0
+    small = snap.group_by(key).agg(pl.len().alias("_n")).filter(pl.col("_n") < min_rows).drop("_n")
+    if small.is_empty():
+        return book, 0
+    out = book.join(small.with_columns(pl.lit(True).alias("_small")), on=key, how="left", nulls_equal=True,
+                    maintain_order="left")
+    return out.filter(pl.col("_small").is_null()).drop("_small"), small.height

@@ -20,7 +20,7 @@ import polars as pl
 from maic import io
 from maic.config import FeatureConfig
 from maic.data.cryptohftdata import VENUES, raw_hours, venue_symbol
-from maic.data.normalize import normalize_book, normalize_trades
+from maic.data.normalize import drop_top_of_book_snapshots, normalize_book, normalize_trades
 from maic.features.book import BookState, photos_to_bars, replay
 from maic.features.build import bars_to_features, regularize_bars, trades_to_bars
 from maic.timegrid import seconds_to_bars
@@ -71,8 +71,24 @@ def raw_hour_check(kind: str, norm: pl.DataFrame, hour_start: datetime) -> dict:
 
 
 TRADE_COLS = ["trade_time", "event_time", "received_time", "price", "quantity", "is_buyer_maker", "trade_id"]
-BOOK_COLS = ["event_time", "transaction_time", "received_time", "event_type", "side", "price", "quantity",
+BOOK_COLS = ["event_time", "received_time", "event_type", "side", "price", "quantity",
              "first_update_id", "final_update_id", "prev_final_update_id"]
+CHAIN_MODE = {"bybit": 1}      # how update ids link per venue (book_fast): Bybit = final id + 1
+BIG_HOUR_ROWS = 1_500_000      # replay hours bigger than this in quarter-hour pieces (memory)
+
+
+def _quarters(rows: pl.DataFrame, hour_start: datetime):
+    """Split an hour's rows (file order kept) into 4 consecutive pieces at the
+    quarter-hour marks; a row belongs to the piece where the running maximum
+    time first passes the mark, so out-of-order rows never move earlier."""
+    run = rows["time"].cum_max()
+    cuts = [0]
+    for q in (1, 2, 3):
+        mark = hour_start + timedelta(minutes=15 * q)
+        cuts.append(int((run < mark).sum()))
+    cuts.append(rows.height)
+    for q in range(4):
+        yield q, rows.slice(cuts[q], cuts[q + 1] - cuts[q])
 
 
 def _reader(cols):
@@ -179,6 +195,7 @@ def build_series(root: str, venue: str, symbol: str, start: date, end: date,
     if with_book:
         state = book_state or BookState()
         snaps0, gaps0, rows0 = state.n_snapshots, state.n_gaps, state.n_rows
+        heals0, repairs0 = state.n_heals, state.n_repairs
         book_bars = []
         stats["book_hour_breaks"] = 0
         hours_b = list(raw_hours(root, ex, "orderbook", vsym, book_start or start, end, known))
@@ -186,6 +203,8 @@ def build_series(root: str, venue: str, symbol: str, start: date, end: date,
             hour_start = datetime(d.year, d.month, d.day, h, tzinfo=timezone.utc)
             rows = normalize_book(raw)
             del raw
+            rows, n_tob = drop_top_of_book_snapshots(rows)
+            stats["book_tob_snapshots_dropped"] = stats.get("book_tob_snapshots_dropped", 0) + n_tob
             chk = raw_hour_check("orderbook", rows, hour_start)
             stats["raw_hours"].append(chk)
             if chk["bad_share"] > MAX_BAD_SHARE:
@@ -194,15 +213,29 @@ def build_series(root: str, venue: str, symbol: str, start: date, end: date,
                 state.valid = False          # an hour file is missing: the old book can't be trusted
                 stats["book_hour_breaks"] += 1
             state.expected_hour = hour_start + timedelta(hours=1)
-            photos, state = replay(rows, sample_seconds, start=hour_start + timedelta(seconds=sample_seconds),
-                                   end=hour_start + timedelta(hours=1, seconds=sample_seconds), state=state)
+            opts = dict(heal_seconds=cfg.book_heal_seconds, repair=cfg.book_repair,
+                        chain_mode=CHAIN_MODE.get(venue, 0))
+            if rows.height > BIG_HOUR_ROWS:
+                parts = []
+                for q, piece in _quarters(rows, hour_start):
+                    s0 = hour_start + timedelta(minutes=15 * q, seconds=sample_seconds)
+                    ph, state = replay(piece, sample_seconds, start=s0, end=s0 + timedelta(minutes=15),
+                                       state=state, **opts)
+                    parts.append(ph)
+                photos = pl.concat([p for p in parts if not p.is_empty()]) if any(not p.is_empty() for p in parts) \
+                    else pl.DataFrame()
+            else:
+                photos, state = replay(rows, sample_seconds, start=hour_start + timedelta(seconds=sample_seconds),
+                                       end=hour_start + timedelta(hours=1, seconds=sample_seconds), state=state,
+                                       **opts)
             _memlog("orderbook", hour_start, rows.height,
                     f"levels {len(state.bids)}/{len(state.asks)} valid {state.valid} snaps {state.n_snapshots}")
             if not photos.is_empty():
                 book_bars.append(photos_to_bars(photos, cfg.bar_seconds))
             stats["book_hours"] += 1
         stats.update(book_rows=state.n_rows - rows0, book_snapshots=state.n_snapshots - snaps0,
-                     book_gaps=state.n_gaps - gaps0, _book_state=state)
+                     book_gaps=state.n_gaps - gaps0, book_heals=state.n_heals - heals0,
+                     book_repairs=state.n_repairs - repairs0, _book_state=state)
         if book_bars:
             bb = pl.concat(book_bars, how="diagonal_relaxed").unique("time", keep="first").sort("time")
             feats = feats.join(bb, on="time", how="left")

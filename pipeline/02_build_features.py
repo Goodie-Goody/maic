@@ -27,6 +27,7 @@ import sys
 import time
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 from multiprocessing import get_context
@@ -34,6 +35,10 @@ from pathlib import Path
 
 # Workers inherit these (set before polars is imported anywhere).
 os.environ.setdefault("POLARS_MAX_THREADS", "1")
+# hand freed memory back to the system quickly (polars' jemalloc, glibc), so a
+# worker that just processed a huge hour doesn't keep holding gigabytes
+os.environ.setdefault("_RJEM_MALLOC_CONF", "background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:1000")
+os.environ.setdefault("MALLOC_ARENA_MAX", "2")
 os.environ.setdefault("GCE_METADATA_MTLS_MODE", "none")
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
@@ -111,38 +116,67 @@ def main_study(args, cfg):
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     status(0)
     ctx = get_context("spawn")
-    with ProcessPoolExecutor(max_workers=min(args.workers, len(series)), mp_context=ctx,
-                             max_tasks_per_child=4) as pool:
-        running = {}
+    n_workers = min(args.workers, len(series))
+    retries = Counter()
+    i = 0
+    running: dict = {}                   # future -> job
+    queue = list(series)                 # series waiting for a free worker (one month in flight per series)
 
-        def submit_next(sid):
-            if todo[sid]:
-                running[pool.submit(run_job, todo[sid].pop(0))] = sid
+    def record(r):
+        nonlocal i
+        i += 1
+        counts[r["status"]] += 1
+        v, s_ = split_series_id(r["sid"])
+        per[f"{v} {s_} months"][r["status"]] += 1
+        q = r.get("quality") or {}
+        if r["status"] == "error":
+            errors.append(f"{r['sid']} {r['ym']}: {r.get('detail', '')[:250]}")
+        log.info("%-16s %s  %-7s %7s bars  book valid %-6s  crossed %-7s  mid-trade gap %-6s bps  "
+                 "gaps %-5s healed %-5s repairs %-6s  book from %-24s %5.0fs  peak %s MB %s",
+                 r["sid"], r["ym"], r["status"], f"{q.get('bars', 0):,}",
+                 q.get("book_valid_frac_mean"), q.get("book_crossed_frac_mean"), q.get("mid_trade_gap_bps_median"),
+                 q.get("book_gaps"), q.get("book_heals"), q.get("book_repairs"), r.get("book_from", ""),
+                 r["seconds"], r.get("pid_rss_mb"), r.get("detail", "")[:200] if r["status"] != "ok" else "")
+        with open(quality_path, "a") as fh:
+            fh.write(json.dumps({k: v for k, v in r.items() if k != "quality"} | q, default=str) + "\n")
+        status(i)
 
-        for sid in series:                       # one month per series at a time
-            submit_next(sid)
-        i = 0
-        while running:
-            f = next(as_completed(list(running)))
-            sid = running.pop(f)
-            r = f.result()
-            i += 1
-            submit_next(sid)
-            counts[r["status"]] += 1
-            v, s = split_series_id(r["sid"])
-            per[f"{v} {s} months"][r["status"]] += 1
-            q = r.get("quality") or {}
-            if r["status"] == "error":
-                errors.append(f"{r['sid']} {r['ym']}: {r.get('detail', '')[:250]}")
-            log.info("%-16s %s  %-7s %7s bars  book valid %-6s  crossed %-7s  mid-trade gap %-6s bps  "
-                     "trades present %-6s  book from %-24s %5.0fs  peak %s MB %s",
-                     r["sid"], r["ym"], r["status"], f"{q.get('bars', 0):,}",
-                     q.get("book_valid_frac_mean"), q.get("book_crossed_frac_mean"),
-                     q.get("mid_trade_gap_bps_median"), q.get("trades_present_share"), r.get("book_from", ""),
-                     r["seconds"], r.get("pid_rss_mb"), r.get("detail", "")[:200] if r["status"] != "ok" else "")
-            with open(quality_path, "a") as fh:
-                fh.write(json.dumps({k: v for k, v in r.items() if k != "quality"} | q, default=str) + "\n")
-            status(i)
+    while queue or running:
+        pool = ProcessPoolExecutor(max_workers=n_workers, mp_context=ctx, max_tasks_per_child=4)
+        try:
+            for job in list(running.values()):            # resubmit what a broken pool lost
+                running = {k: v for k, v in running.items() if v is not job}
+                running[pool.submit(run_job, job)] = job
+            while True:
+                while queue and len(running) < n_workers:  # keep every worker busy
+                    sid = queue.pop(0)
+                    if todo[sid]:
+                        job = todo[sid].pop(0)
+                        running[pool.submit(run_job, job)] = job
+                if not running:
+                    break
+                f = next(as_completed(list(running)))
+                r = f.result()                             # raises BrokenProcessPool if its worker was killed
+                job = running.pop(f)
+                record(r)
+                queue.append(job["sid"])                   # this series may send its next month
+        except BrokenProcessPool:
+            # a worker was killed (usually out of memory): retry the lost months with one worker fewer
+            lost = list(running.values())
+            n_workers = max(1, n_workers - 1)
+            log.warning("a worker died (likely out of memory); retrying %d month(s) with %d workers",
+                        len(lost), n_workers)
+            running = {}
+            for job in lost:
+                retries[(job["sid"], job["ym"])] += 1
+                if retries[(job["sid"], job["ym"])] > 2:
+                    record({"sid": job["sid"], "ym": job["ym"], "status": "error", "seconds": 0,
+                            "detail": "worker killed 3 times (out of memory?)"})
+                    queue.append(job["sid"])
+                else:
+                    running[object()] = job                # placeholder key: resubmitted on the new pool
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
     status(len(jobs), finished=True)
 
     # Combined quality report (latest row per series-month)
@@ -164,7 +198,7 @@ def main():
     ap.add_argument("--start", type=date.fromisoformat)
     ap.add_argument("--end", type=date.fromisoformat)
     ap.add_argument("--only", nargs="*", help="build just these series ids")
-    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--workers", type=int, default=5)
     ap.add_argument("--overwrite", action="store_true", help="rebuild months that already exist")
     ap.add_argument("--no-book", action="store_true")
     ap.add_argument("--log-file", default=str(REPO / "logs" / "features.log"))

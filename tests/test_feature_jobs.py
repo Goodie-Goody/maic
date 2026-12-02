@@ -85,3 +85,13 @@ def test_book_carries_into_next_month_without_a_new_snapshot(tmp_path):
     aug = pl.read_parquet(Path(out) / "features" / "binance.BTCUSDT" / "2025-08.parquet")
     assert aug["qc_book_valid_frac"].drop_nulls().min() == 1.0
     assert aug["qc_book_snapshot_age_min"].max() > 60                # anchored by July's snapshot
+
+
+def test_a_killed_worker_is_retried(tmp_path, monkeypatch):
+    raw, out = str(tmp_path / "raw"), str(tmp_path / "out")
+    fake_store(raw, datetime(2025, 7, 31, 21, tzinfo=timezone.utc), hours=5)
+    monkeypatch.setenv("MAIC_TEST_KILL_ONCE", f"binance.BTCUSDT 2025-08 {tmp_path / 'killed'}")
+    p = run(["--raw-root", raw, "--data-root", out, "--start", "2025-07-31", "--end", "2025-08-01"], tmp_path)
+    assert (tmp_path / "killed").exists() and "a worker died" in p.stderr
+    st = json.loads((tmp_path / "f_status.json").read_text())
+    assert st["finished"] and st["ok"] == 2 and st["error"] == 0
