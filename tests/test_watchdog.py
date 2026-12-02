@@ -19,7 +19,12 @@ def test_running_sends_digest_only_when_due():
 
 
 def test_stalled_and_died_and_restart_limit():
-    assert wd.decide(status(minutes_ago=45), True, {}, T)["health"] == "stalled"
+    hb = {**status(minutes_ago=45), "heartbeat": True}
+    v = wd.decide(hb, True, {}, T)
+    assert v["health"] == "stalled" and v["email"]
+    assert not wd.decide(hb, True, {"stall_notified": hb["updated"]}, T)["email"]       # only once
+    assert wd.decide(status(minutes_ago=45), True, {}, T)["health"] == "running"        # no heartbeat: wait longer
+    assert wd.decide(status(minutes_ago=200), True, {}, T)["health"] == "stalled"
     v = wd.decide(status(minutes_ago=45), False, {}, T)
     assert v["health"] == "died" and v["restart"] and v["email"]
     three = {"restarts": [(T - timedelta(hours=h)).isoformat() for h in (1, 2, 3)]}

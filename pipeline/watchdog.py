@@ -86,6 +86,8 @@ def main():
                 state["finished_notified"] = v["mark_finished"]
             if v.get("gave_up"):
                 state["gave_up_notified"] = True
+            if v.get("mark_stall"):
+                state["stall_notified"] = v["mark_stall"]          # one alert per stall, not every 10 min
         except Exception as e:  # never let email trouble stop the checks
             print(f"email failed: {e}")
     if v["health"] == "running":

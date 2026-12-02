@@ -89,8 +89,12 @@ def decide(status: dict | None, alive: bool, state: dict, t: datetime,
         return {"health": "finished", "email": True, "restart": False,
                 "subject": f"MAIC {name} FINISHED", "mark_finished": done_key}
     if alive:
-        if age_min > stall_minutes:
-            return {"health": "stalled", "email": True, "restart": False,
+        # jobs that only report when a whole month finishes (no heartbeat) can be
+        # silent for an hour or more while healthy: give them longer
+        limit = stall_minutes if status.get("heartbeat") else max(stall_minutes, 180)
+        if age_min > limit:
+            already = state.get("stall_notified") == status["updated"]
+            return {"health": "stalled", "email": not already, "restart": False, "mark_stall": status["updated"],
                     "subject": f"MAIC {name} STALLED (no progress for {age_min:.0f} min)"}
         last = state.get("last_digest")
         due = last is None or t - datetime.fromisoformat(last) >= timedelta(hours=digest_hours)

@@ -26,7 +26,7 @@ import os
 import sys
 import time
 from collections import Counter
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, TimeoutError, as_completed
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
@@ -129,7 +129,7 @@ def main_study(args, cfg):
             "missing": counts["missing"], "error": counts["error"],
             "files_per_s": round(rate_h / 3600, 4), "rate_text": f"{rate_h:.1f} months/h",
             "eta_h": round(left / rate_h, 2) if rate_h > 0 else None,
-            "rss_mb": None, "recent_errors": errors[-5:], "finished": finished, "series": per})
+            "rss_mb": None, "recent_errors": errors[-5:], "finished": finished, "series": per, "heartbeat": True})
 
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     status(0)
@@ -174,7 +174,11 @@ def main_study(args, cfg):
                         running[pool.submit(run_job, job)] = job
                 if not running:
                     break
-                f = next(as_completed(list(running)))
+                try:
+                    f = next(as_completed(list(running), timeout=300))
+                except TimeoutError:
+                    status(i)                              # heartbeat: still alive, months still running
+                    continue
                 r = f.result()                             # raises BrokenProcessPool if its worker was killed
                 job = running.pop(f)
                 record(r)
