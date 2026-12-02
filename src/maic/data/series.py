@@ -38,6 +38,49 @@ def split_series_id(asset: str) -> tuple[str, str]:
 
 
 ID_COLUMNS = {"time", "asset", "venue", "symbol"}
+MAX_BAD_SHARE = 0.05          # checkpoint 1: an hour with more bad rows than this is treated as missing
+
+
+def raw_hour_check(kind: str, norm: pl.DataFrame, hour_start: datetime) -> dict:
+    """Checkpoint 1: basic sanity of one normalised hour file.
+
+    Counts rows outside the hour, time going backwards, impossible prices or
+    sizes, unknown sides / message types and repeated trade ids. ``bad_share``
+    is the share of rows with any impossible value.
+    """
+    n = norm.height
+    out = {"kind": kind, "hour": hour_start, "rows": n}
+    if n == 0:
+        return out | {"bad_share": 1.0}
+    t = pl.col("time")
+    hour_end = hour_start + timedelta(hours=1)
+    bad = (pl.col("price").is_null() | (pl.col("price") <= 0) | pl.col("qty").is_null() | (pl.col("qty") < 0))
+    if kind == "trades":
+        bad = bad | (pl.col("qty") == 0)
+    else:
+        bad = bad | ~pl.col("side").is_in(["bid", "ask"]) | ~pl.col("event_type").is_in(["snapshot", "update"])
+    r = norm.select(
+        ((t < hour_start - timedelta(minutes=5)) | (t >= hour_end + timedelta(minutes=5))).mean().alias("outside_hour_share"),
+        (t.diff() < pl.duration(microseconds=0)).mean().alias("backwards_share"),
+        bad.mean().alias("bad_share"),
+    ).row(0, named=True)
+    out.update({k: round(float(v or 0.0), 6) for k, v in r.items()})
+    if kind == "trades" and "trade_id" in norm.columns and norm["trade_id"].null_count() < n:
+        out["dup_trade_ids"] = int(n - norm["trade_id"].drop_nulls().n_unique() - norm["trade_id"].null_count())
+    return out
+
+
+def _prefetch(paths, read):
+    """Yield read(path) for each path, reading the next two in the background."""
+    from concurrent.futures import ThreadPoolExecutor
+    paths = list(paths)
+    with ThreadPoolExecutor(2) as pool:
+        futs = [pool.submit(read, p) for p in paths[:2]]
+        for i in range(len(paths)):
+            if i + 2 < len(paths):
+                futs.append(pool.submit(read, paths[i + 2]))
+            yield futs[i].result()
+            futs[i] = None
 
 
 def mark_trade_gaps(feats: pl.DataFrame, present_hours: set, bar_seconds: int, warmup_bars: int) -> pl.DataFrame:
@@ -68,10 +111,15 @@ def mark_trade_gaps(feats: pl.DataFrame, present_hours: set, bar_seconds: int, w
 
 def build_series(root: str, venue: str, symbol: str, start: date, end: date,
                  cfg: FeatureConfig | None = None, sample_seconds: float = 1.0,
-                 with_book: bool = True, known: set | None = None) -> tuple[pl.DataFrame, dict]:
+                 with_book: bool = True, known: set | None = None,
+                 book_state: BookState | None = None, book_start: date | None = None) -> tuple[pl.DataFrame, dict]:
     """Returns (features table, stats). Stats count hours, book gaps, snapshots.
 
     known: optional set of stored raw paths (one listing instead of a lookup per hour).
+    book_state / book_start: continue the order book from an earlier run
+    (e.g. the end of the previous month) instead of starting empty; the book
+    is then replayed from book_start (default: start). The final book state is
+    returned in stats["_book_state"]; per-hour raw checks in stats["raw_hours"].
     """
     cfg = cfg or FeatureConfig()
     ex = VENUES.get(venue, venue)
@@ -79,11 +127,17 @@ def build_series(root: str, venue: str, symbol: str, start: date, end: date,
     stats = {"asset": series_id(venue, symbol), "trade_hours": 0, "book_hours": 0}
 
     trade_bars, prev_price, present = [], None, set()
-    for d, h, path in raw_hours(root, ex, "trades", vsym, start, end, known):
-        present.add(datetime(d.year, d.month, d.day, h, tzinfo=timezone.utc))
-        tr = normalize_trades(io.read_parquet(path))
-        if tr.is_empty():
-            continue
+    stats["raw_hours"] = []
+    hours_t = list(raw_hours(root, ex, "trades", vsym, start, end, known))
+    for (d, h, path), raw in zip(hours_t, _prefetch([x[2] for x in hours_t], io.read_parquet)):
+        hs = datetime(d.year, d.month, d.day, h, tzinfo=timezone.utc)
+        tr = normalize_trades(raw)
+        del raw
+        chk = raw_hour_check("trades", tr, hs)
+        stats["raw_hours"].append(chk)
+        if tr.is_empty() or chk["bad_share"] > MAX_BAD_SHARE:
+            continue                       # checkpoint 1 failed: treat the hour as missing
+        present.add(hs)
         trade_bars.append(trades_to_bars(tr, cfg.bar_seconds, cfg.log_return_clip, prev_price))
         prev_price = float(tr["price"][-1])
         stats["trade_hours"] += 1
@@ -95,26 +149,37 @@ def build_series(root: str, venue: str, symbol: str, start: date, end: date,
     feats = mark_trade_gaps(feats, present, cfg.bar_seconds, warm)
 
     if with_book:
-        state = BookState()
+        state = book_state or BookState()
+        snaps0, gaps0, rows0 = state.n_snapshots, state.n_gaps, state.n_rows
         book_bars = []
         stats["book_hour_breaks"] = 0
-        expected = None
-        for d, h, path in raw_hours(root, ex, "orderbook", vsym, start, end, known):
+        hours_b = list(raw_hours(root, ex, "orderbook", vsym, book_start or start, end, known))
+        for (d, h, path), raw in zip(hours_b, _prefetch([x[2] for x in hours_b], io.read_parquet)):
             hour_start = datetime(d.year, d.month, d.day, h, tzinfo=timezone.utc)
-            if expected is not None and hour_start != expected:
+            rows = normalize_book(raw)
+            del raw
+            chk = raw_hour_check("orderbook", rows, hour_start)
+            stats["raw_hours"].append(chk)
+            if chk["bad_share"] > MAX_BAD_SHARE:
+                continue                     # checkpoint 1 failed: like a missing hour (break below)
+            if state.expected_hour is not None and hour_start != state.expected_hour:
                 state.valid = False          # an hour file is missing: the old book can't be trusted
                 stats["book_hour_breaks"] += 1
-            expected = hour_start + timedelta(hours=1)
-            rows = normalize_book(io.read_parquet(path))
+            state.expected_hour = hour_start + timedelta(hours=1)
             photos, state = replay(rows, sample_seconds, start=hour_start + timedelta(seconds=sample_seconds),
                                    end=hour_start + timedelta(hours=1, seconds=sample_seconds), state=state)
             if not photos.is_empty():
                 book_bars.append(photos_to_bars(photos, cfg.bar_seconds))
             stats["book_hours"] += 1
-        stats.update(book_rows=state.n_rows, book_snapshots=state.n_snapshots, book_gaps=state.n_gaps)
+        stats.update(book_rows=state.n_rows - rows0, book_snapshots=state.n_snapshots - snaps0,
+                     book_gaps=state.n_gaps - gaps0, _book_state=state)
         if book_bars:
             bb = pl.concat(book_bars, how="diagonal_relaxed").unique("time", keep="first").sort("time")
             feats = feats.join(bb, on="time", how="left")
+            # checkpoint 2: a drifted book (phantom orders) shows up as a mid far from where trades print
+            if "mid_last" in feats.columns and "close" in feats.columns:
+                feats = feats.with_columns(((pl.col("mid_last") - pl.col("close")).abs() / pl.col("close") * 1e4)
+                                           .alias("qc_mid_trade_gap_bps"))
 
     sid = series_id(venue, symbol)
     feats = feats.with_columns(pl.lit(sid).alias("asset"), pl.lit(venue).alias("venue"),

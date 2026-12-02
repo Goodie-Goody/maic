@@ -78,6 +78,13 @@ def write_bytes(data: bytes, path: str) -> None:
     tmp.replace(path)  # appears only when complete
 
 
+def read_bytes(path: str) -> bytes:
+    if _is_gcs(path):
+        bucket, blob = _split_gcs(path)
+        return _gcs().bucket(bucket).blob(blob).download_as_bytes()
+    return Path(path).read_bytes()
+
+
 def read_parquet(path: str, columns: list[str] | None = None) -> pl.DataFrame:
     if _is_gcs(path):
         bucket, blob = _split_gcs(path)

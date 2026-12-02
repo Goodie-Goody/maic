@@ -3,13 +3,15 @@
 Main study (CryptoHFTData raw files from stage 1), in the background:
     nohup .venv/bin/python pipeline/02_build_features.py --config configs/v2_base.yaml \\
         --raw-root gs://maic-v2-data/maic_v2 --data-root gs://maic-v2-data/maic_v2 \\
-        --start 2025-06-28 --end 2026-11-28 --workers 6 > /dev/null 2>> logs/features.stderr &
+        --start 2025-06-28 --end 2026-11-28 --workers 9 > /dev/null 2>> logs/features.stderr &
 
     watch:   .venv/bin/python pipeline/status.py --job features --watch
     log:     tail -f logs/features.log
 
-One job = one series x one month, run in parallel. A finished month is skipped
-on re-runs, so stopping and starting again is safe. Each job also writes one
+One job = one series x one month. Series run in parallel; the months of one
+series run in order, each continuing the previous month's order book. A
+finished month (features + saved book) is skipped on re-runs, so stopping and
+starting again is safe. Each job also writes one
 row of the data-quality report (logs/features_quality.jsonl, and at the end
 {data_root}/quality/features_quality.parquet).
 
@@ -26,7 +28,7 @@ import time
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from multiprocessing import get_context
 from pathlib import Path
 
@@ -40,7 +42,7 @@ import polars as pl  # noqa: E402
 
 from maic import io  # noqa: E402
 from maic.config import load_config  # noqa: E402
-from maic.data.feature_jobs import feature_path, months_between, run_job  # noqa: E402
+from maic.data.feature_jobs import feature_path, months_between, run_job, state_path  # noqa: E402
 from maic.data.series import split_series_id  # noqa: E402
 from maic.features.build import build_features  # noqa: E402
 
@@ -60,20 +62,29 @@ def main_study(args, cfg):
     if "YOUR_BUCKET" in data_root:
         sys.exit("data_root still says YOUR_BUCKET: pass --data-root gs://maic-v2-data/maic_v2")
     months = months_between(args.start, args.end)
-    have = io.list_all(io.join(data_root, cfg.features_dir))
-    jobs, skipped = [], Counter()
-    for first, last, ym in months:                       # month-major: each month spreads over all series
-        for sid in series:
+    have = io.list_all(io.join(data_root, cfg.features_dir)) | io.list_all(io.join(data_root, "book_state"))
+    feat_cfg = {**asdict(cfg.features), "windows_s": list(cfg.features.windows_s)}
+    # per series: the months still to build, IN ORDER (each continues the previous month's book)
+    todo, skipped = {}, Counter()
+    for sid in series:
+        todo[sid] = []
+        for i, (first, last, ym) in enumerate(months):
             out = feature_path(data_root, cfg.features_dir, sid, ym)
-            if out in have and not args.overwrite:
-                skipped[sid] += 1
+            done = out in have and (args.no_book or state_path(data_root, sid, ym) in have)
+            if done and not args.overwrite and not todo[sid]:
+                skipped[sid] += 1                      # only skip a done prefix: later months need its book
                 continue
-            jobs.append({"sid": sid, "ym": ym, "first": first.isoformat(), "last": last.isoformat(),
-                         "raw_root": args.raw_root, "out": out, "with_book": not args.no_book,
-                         "features": {**asdict(cfg.features), "windows_s": list(cfg.features.windows_s)}})
+            prev_ym = months[i - 1][2] if i else (date(first.year, first.month, 1) - timedelta(days=1)).strftime("%Y-%m")
+            todo[sid].append({"sid": sid, "ym": ym, "first": first.isoformat(), "last": last.isoformat(),
+                              "raw_root": args.raw_root, "data_root": data_root, "out": out,
+                              "with_book": not args.no_book, "features": feat_cfg,
+                              "state_in": None if args.no_book else state_path(data_root, sid, prev_ym),
+                              "state_out": None if args.no_book else state_path(data_root, sid, ym)})
+    jobs = [j for sid in series for j in todo[sid]]
     total = len(months) * len(series)
-    log.info("%d series x %d months = %d jobs; %d already built, %d to do, %d workers",
-             len(series), len(months), total, sum(skipped.values()), len(jobs), args.workers)
+    log.info("%d series x %d months = %d jobs; %d already built, %d to do; %d workers "
+             "(months of one series run in order)", len(series), len(months), total,
+             sum(skipped.values()), len(jobs), min(args.workers, len(series)))
 
     status_path = Path(args.status_file)
     quality_path = Path(args.quality_file)
@@ -100,20 +111,35 @@ def main_study(args, cfg):
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     status(0)
     ctx = get_context("spawn")
-    with ProcessPoolExecutor(max_workers=args.workers, mp_context=ctx, max_tasks_per_child=4) as pool:
-        futures = [pool.submit(run_job, j) for j in jobs]
-        for i, f in enumerate(as_completed(futures), 1):
+    with ProcessPoolExecutor(max_workers=min(args.workers, len(series)), mp_context=ctx,
+                             max_tasks_per_child=4) as pool:
+        running = {}
+
+        def submit_next(sid):
+            if todo[sid]:
+                running[pool.submit(run_job, todo[sid].pop(0))] = sid
+
+        for sid in series:                       # one month per series at a time
+            submit_next(sid)
+        i = 0
+        while running:
+            f = next(as_completed(list(running)))
+            sid = running.pop(f)
             r = f.result()
+            i += 1
+            submit_next(sid)
             counts[r["status"]] += 1
             v, s = split_series_id(r["sid"])
             per[f"{v} {s} months"][r["status"]] += 1
             q = r.get("quality") or {}
             if r["status"] == "error":
                 errors.append(f"{r['sid']} {r['ym']}: {r.get('detail', '')[:250]}")
-            log.info("%-16s %s  %-7s %7s bars  book valid %-6s  trades present %-6s  %5.0fs  peak %s MB %s",
+            log.info("%-16s %s  %-7s %7s bars  book valid %-6s  crossed %-7s  mid-trade gap %-6s bps  "
+                     "trades present %-6s  book from %-24s %5.0fs  peak %s MB %s",
                      r["sid"], r["ym"], r["status"], f"{q.get('bars', 0):,}",
-                     q.get("book_valid_frac_mean"), q.get("trades_present_share"), r["seconds"],
-                     r.get("pid_rss_mb"), r.get("detail", "")[:200] if r["status"] != "ok" else "")
+                     q.get("book_valid_frac_mean"), q.get("book_crossed_frac_mean"),
+                     q.get("mid_trade_gap_bps_median"), q.get("trades_present_share"), r.get("book_from", ""),
+                     r["seconds"], r.get("pid_rss_mb"), r.get("detail", "")[:200] if r["status"] != "ok" else "")
             with open(quality_path, "a") as fh:
                 fh.write(json.dumps({k: v for k, v in r.items() if k != "quality"} | q, default=str) + "\n")
             status(i)

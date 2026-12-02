@@ -1,12 +1,18 @@
 """Build features month by month, many series in parallel, resumable.
 
-One job = one series (e.g. binance.BTCUSDT) x one calendar month. Each job
-replays one extra day before the month (lead-in) so rolling windows and the
-order book are warm at the month's first minute, then keeps only that month.
-A finished month is a file in {data_root}/features/{series}/{YYYY-MM}.parquet,
-so a re-run skips it. Each job also returns a per-month quality row (book
-validity, crossed share, depth coverage, missing trade hours ...): together
-they are the Step 4 quality report, without replaying the books twice.
+One job = one series (e.g. binance.BTCUSDT) x one calendar month. Months of
+the same series run IN ORDER: each month starts from the order book exactly
+as the previous month left it (saved as {data_root}/book_state/{series}/
+{YYYY-MM}.npz), so a book anchored by one snapshot stays usable for as long
+as its update ids keep chaining. Different series run in parallel. Trade
+features use a one-day lead-in so rolling windows are warm on day 1; the very
+first month (or one after a failed month) also replays that day of book.
+
+A month is done when both its feature file and its book-state file exist, so
+a re-run skips it. Each job returns one row of the quality report:
+checkpoint 1 (raw hour checks, also stored per hour under quality/raw_hours)
+and checkpoint 2 (book validity, crossed share, mid-vs-trade gap, depth
+versus time since the last snapshot).
 """
 
 from __future__ import annotations
@@ -22,6 +28,7 @@ from maic import io
 from maic.config import FeatureConfig
 from maic.data.cryptohftdata import VENUES, venue_symbol
 from maic.data.series import build_series, split_series_id
+from maic.features.book import BookState
 
 
 def months_between(start: date, end: date) -> list[tuple[date, date, str]]:
@@ -36,6 +43,35 @@ def months_between(start: date, end: date) -> list[tuple[date, date, str]]:
 
 def feature_path(data_root: str, features_dir: str, sid: str, ym: str) -> str:
     return io.join(data_root, features_dir, sid, f"{ym}.parquet")
+
+
+def state_path(data_root: str, sid: str, ym: str) -> str:
+    return io.join(data_root, "book_state", sid, f"{ym}.npz")
+
+
+def save_state(state: BookState, path: str) -> None:
+    import io as _io
+    import numpy as np
+    bp = np.fromiter(state.bids.keys(), float); bq = np.fromiter(state.bids.values(), float)
+    ap = np.fromiter(state.asks.keys(), float); aq = np.fromiter(state.asks.values(), float)
+    eh = -1 if state.expected_hour is None else int(state.expected_hour.timestamp() * 1e6)
+    scal = np.array([int(state.valid), -1 if state.last_final_id is None else state.last_final_id,
+                     state.n_snapshots, state.n_gaps, state.n_rows, state.last_snapshot_us, eh], dtype=np.int64)
+    buf = _io.BytesIO()
+    np.savez(buf, bp=bp, bq=bq, ap=ap, aq=aq, scal=scal)
+    io.write_bytes(buf.getvalue(), path)
+
+
+def load_state(path: str) -> BookState:
+    import io as _io
+    import numpy as np
+    z = np.load(_io.BytesIO(io.read_bytes(path)))
+    s = z["scal"]
+    return BookState(bids=dict(zip(z["bp"].tolist(), z["bq"].tolist())),
+                     asks=dict(zip(z["ap"].tolist(), z["aq"].tolist())),
+                     valid=bool(s[0]), last_final_id=None if s[1] == -1 else int(s[1]),
+                     n_snapshots=int(s[2]), n_gaps=int(s[3]), n_rows=int(s[4]), last_snapshot_us=int(s[5]),
+                     expected_hour=None if s[6] == -1 else datetime.fromtimestamp(s[6] / 1e6, tz=timezone.utc))
 
 
 def _mean(df: pl.DataFrame, col: str):
@@ -56,7 +92,27 @@ def month_quality(feats: pl.DataFrame, stats: dict) -> dict:
          if "qc_book_reach_bps_min" in feats.columns and feats["qc_book_reach_bps_min"].drop_nulls().len() else None,
          "spread_bps_median": round(float(feats["book_spread_bps_mean"].median()), 5)
          if "book_spread_bps_mean" in feats.columns and feats["book_spread_bps_mean"].drop_nulls().len() else None}
-    # stats include the one-day lead-in
+    # checkpoint 2: drift / phantom orders
+    if "qc_mid_trade_gap_bps" in feats.columns and feats["qc_mid_trade_gap_bps"].drop_nulls().len():
+        g = feats["qc_mid_trade_gap_bps"].drop_nulls()
+        q.update(mid_trade_gap_bps_median=round(float(g.median()), 4),
+                 mid_trade_gap_bps_p99=round(float(g.quantile(0.99)), 4),
+                 mid_trade_gap_over_10bps_share=round(float((g > 10).mean()), 5))
+    if "qc_book_snapshot_age_min" in feats.columns and "book_depth_2bps_min" in feats.columns:
+        fresh = feats.filter(pl.col("qc_book_snapshot_age_min") < 60)["book_depth_2bps_min"].drop_nulls()
+        old = feats.filter(pl.col("qc_book_snapshot_age_min") > 24 * 60)["book_depth_2bps_min"].drop_nulls()
+        q.update(snapshot_age_min_median=round(float(feats["qc_book_snapshot_age_min"].median()), 1)
+                 if feats["qc_book_snapshot_age_min"].drop_nulls().len() else None,
+                 depth2_median_fresh_book=round(float(fresh.median()), 1) if fresh.len() else None,
+                 depth2_median_book_over_1day=round(float(old.median()), 1) if old.len() else None)
+    # checkpoint 1 summary (includes the lead-in day)
+    raw = stats.get("raw_hours") or []
+    if raw:
+        q.update(raw_hours_checked=len(raw),
+                 raw_hours_dropped=sum(r.get("bad_share", 0) > 0.05 for r in raw),
+                 raw_hours_with_bad_rows=sum(r.get("bad_share", 0) > 0 for r in raw),
+                 raw_backwards_share_max=max(r.get("backwards_share", 0) for r in raw),
+                 raw_dup_trade_ids=sum(r.get("dup_trade_ids", 0) for r in raw))
     q.update({k: stats.get(k) for k in ("trade_hours", "book_hours", "book_hour_breaks", "book_gaps",
                                          "book_snapshots", "book_rows")})
     return q
@@ -75,15 +131,26 @@ def run_job(job: dict) -> dict:
         known = io.list_all(io.join(raw, "trades", vsym)) | io.list_all(io.join(raw, "orderbook", vsym))
         first, last = date.fromisoformat(job["first"]), date.fromisoformat(job["last"])
         cfg = FeatureConfig(**job["features"])
+        state_in = job.get("state_in")
+        state = load_state(state_in) if state_in and io.exists(state_in) else None
+        out["book_from"] = "previous month" if state is not None else "fresh (one-day lead-in)"
         feats, stats = build_series(job["raw_root"], venue, symbol, first - timedelta(days=1), last, cfg,
-                                    with_book=job["with_book"], known=known)
+                                    with_book=job["with_book"], known=known, book_state=state,
+                                    book_start=first if state is not None else None)
         lo = datetime(first.year, first.month, first.day, tzinfo=timezone.utc)
         hi = datetime(last.year, last.month, last.day, tzinfo=timezone.utc) + timedelta(days=1)
-        feats = feats.filter((pl.col("time") >= lo) & (pl.col("time") < hi))
+        # a bar is labelled by its END time: bar (T-1min, T] belongs to the month it covers,
+        # so a month holds bars ending in (month start, month end]
+        feats = feats.filter((pl.col("time") > lo) & (pl.col("time") <= hi))
         if feats.is_empty():
             out.update(status="missing", detail="no bars in this month")
         else:
             io.write_parquet(feats, job["out"])
+            if stats.get("raw_hours"):
+                io.write_parquet(pl.DataFrame(stats["raw_hours"], infer_schema_length=None),
+                                 io.join(job["data_root"], "quality", "raw_hours", sid, f"{ym}.parquet"))
+            if job.get("state_out") and stats.get("_book_state") is not None:
+                save_state(stats["_book_state"], job["state_out"])    # written last: marks the month done
             out.update(quality=month_quality(feats, stats))
     except FileNotFoundError as e:
         out.update(status="missing", detail=str(e))
