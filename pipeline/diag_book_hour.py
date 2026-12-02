@@ -30,12 +30,26 @@ print("columns:", raw.schema)
 print(raw.head(3))
 if "event_type" in raw.columns:
     print(raw.group_by("event_type").len().sort("len", descending=True))
-msgs = raw.group_by(["event_time", "event_type", "final_update_id"], maintain_order=True).agg(pl.len().alias("rows"))
+agg = [pl.len().alias("rows")] + [pl.col(c).first() for c in ("first_update_id", "prev_final_update_id")
+                                   if c in raw.columns]
+msgs = raw.group_by(["event_time", "event_type", "final_update_id"], maintain_order=True).agg(agg)
 print("messages per type (count, median / max rows per message):")
 print(msgs.group_by("event_type").agg(pl.len().alias("messages"), pl.col("rows").median().alias("median_rows"),
                                        pl.col("rows").max().alias("max_rows")))
 print("first 12 messages in file order:")
 print(msgs.head(12))
+# where does the chain break? (update messages, file order)
+if "first_update_id" in msgs.columns and msgs["first_update_id"].null_count() < msgs.height:
+    u = msgs.with_columns(pl.col("final_update_id").shift(1).alias("prev_msg_final"),
+                          pl.col("event_type").shift(1).alias("prev_type"))
+    brk = u.filter((pl.col("event_type") == "update") & (pl.col("first_update_id") > pl.col("prev_msg_final") + 1))
+    back = u.filter((pl.col("event_type") == "update") & (pl.col("final_update_id") <= pl.col("prev_msg_final")))
+    print(f"chain breaks (first > previous final + 1): {brk.height:,} of {msgs.height:,} messages; "
+          f"going backwards (final <= previous final): {back.height:,}")
+    print("first breaks, with the jump size:")
+    print(brk.with_columns((pl.col("first_update_id") - pl.col("prev_msg_final") - 1).alias("ids_missing")).head(8))
+    print("first backwards messages:")
+    print(back.head(6))
 for c in ("first_update_id", "final_update_id", "prev_final_update_id"):
     if c in raw.columns:
         print(f"{c}: nulls {raw[c].null_count():,} of {raw.height:,}, min {raw[c].min()}, max {raw[c].max()}")
