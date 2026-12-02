@@ -134,3 +134,21 @@ def test_top_of_book_snapshots_are_dropped():
     assert n == 3 and out.height == b.height - 6
     ph, st = replay(out, 1.0, start=T + timedelta(seconds=1), end=T + timedelta(seconds=5), chain_mode=1)
     assert st.n_snapshots == 1 and ph["n_bid_levels"].max() >= 15 and st.n_gaps == 0
+
+
+def test_streaming_read_drops_top_of_book_like_the_eager_path(tmp_path):
+    from maic.data.normalize import drop_top_of_book_snapshots, normalize_book, read_book_file
+    rows = []
+    for k in range(30):                                            # one deep snapshot (30 rows)
+        rows.append((1_000, "snapshot", "bid" if k % 2 else "ask", 100 + (k if k % 2 == 0 else -k), 1, 50))
+    for s_ in range(5):                                            # 5 top-of-book pseudo-snapshots
+        rows += [(1_001 + s_, "snapshot", "bid", 99, 2, 900 + s_), (1_001 + s_, "snapshot", "ask", 101, 2, 900 + s_)]
+    rows += [(1_002, "update", "bid", 98, 3, 51), (1_003, "update", "ask", 102, 0, 52)]
+    raw = pl.DataFrame({"event_time": [r[0] * 1000 for r in rows], "event_type": [r[1] for r in rows],
+                        "side": [r[2] for r in rows], "price": [str(float(r[3])) for r in rows],
+                        "quantity": [str(float(r[4])) for r in rows], "final_update_id": [r[5] for r in rows]})
+    p = str(tmp_path / "h.parquet")
+    raw.write_parquet(p)
+    fast, n = read_book_file(p, drop_tob=True)
+    slow, n2 = drop_top_of_book_snapshots(normalize_book(raw))
+    assert n == n2 == 5 and fast.equals(slow) and fast.height == 32

@@ -6,7 +6,7 @@ that handles each issue is given so the treatment can be checked in code.
 Raw files are never edited: problems are **flagged and excluded**, or the
 rebuild is made robust to them.
 
-Last updated: 2 Dec 2026.
+Last updated: 2 Dec 2026 (evening).
 
 ---
 
@@ -173,6 +173,31 @@ had one update message deleted per hour on purpose:
 | Mid-price error (p99) | 0 bps | 0 bps |
 | Crossed books | 0 | 0 |
 
+## 7b. First rebuild test with all fixes (28 Jun – 3 Jul 2025)
+
+BTC only; Binance anchored by the 28 Jun snapshots and carried into July.
+
+| Series-month | Book valid | Crossed | Mid vs trade | Gaps (healed) | Crossed repairs | Notes |
+|---|---|---|---|---|---|---|
+| Binance BTC Jun 2025 (2.7 d) | 0.996 | 0.0 | 0.0005 bps | 5 | 1,809 | |
+| Binance BTC Jul 1–3 | 0.993 | 0.0 | 0.0005 bps | 3 | 1,126 | |
+| Bybit BTC Jun 2025 (2.7 d) | **0.18** | 0.0 | 0.0047 bps | **51,215** | 12,973 | deep feed does not chain in the first days |
+| Bybit BTC Jul 1–3 | 1.0 | 0.0 | 0.0047 bps | 15 | 0 | 50/50 levels |
+
+Notes:
+
+* **Bybit 28–30 Jun 2025 is not usable** for the book (valid 18%); from July
+  the feed chains and the book is valid throughout.
+* Binance shows ~1–2 thousand **crossed-book repairs per month without
+  matching gaps**, i.e. phantom levels appear even when no message is lost
+  (cause not yet known; possibly levels the stream stops reporting). The
+  repair keeps the book uncrossed, and the healing validation (section 7)
+  shows the 2 bps depth still matches the truth. To be watched in the
+  per-month report.
+* **Bybit hour sizes** in July 2025 reach **19.7 M rows** (14:00, 1 Jul);
+  reading/processing such an hour peaked at ~6 GB in one process before the
+  streaming filter (commit after `0ba960f`).
+
 ## 8. Checks run on every rebuilt month (quality report)
 
 Written to `quality/features_quality.parquet` (one row per series-month) and
@@ -200,6 +225,8 @@ crossed 0.0, mid-vs-trade gap 0.0006 bps (Binance BTC) to 0.42 bps (SOL,
 ## 10. Open items
 
 - [ ] Per-month gap / heal / repair counts for all series (from the full rebuild)
+- [ ] Cause of Binance crossed-book repairs without gaps
+- [ ] Bybit: first date the deep feed chains (between 30 Jun and 1 Jul 2025?)
 - [ ] Binance out-of-order period: first and last affected month
 - [ ] Bybit top-of-book feed: last affected month
 - [ ] OKX message ordering in Apr–Sep 2026 (no id links to check against)

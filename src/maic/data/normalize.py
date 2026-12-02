@@ -54,18 +54,32 @@ def _book_exprs(tcol: str, have) -> list:
             opt("first_update_id"), opt("final_update_id"), opt("prev_final_update_id")]
 
 
-def read_book_file(local_path: str) -> pl.DataFrame:
+def read_book_file(local_path: str, drop_tob: bool = False) -> tuple[pl.DataFrame, int]:
     """Read + normalise one raw order-book parquet file in a streaming way:
     the text price/quantity columns are converted batch by batch, so the
-    whole file never sits in memory as text (a busy hour can be 10M rows).
-    Same output as normalize_book(pl.read_parquet(path))."""
+    whole file never sits in memory as text (a busy hour can be 20M rows).
+    Same output as normalize_book(pl.read_parquet(path)).
+
+    drop_tob: also remove top-of-book pseudo-snapshots (see
+    drop_top_of_book_snapshots) inside the same streaming query, so the full
+    table is never held twice. Returns (book, messages dropped).
+    """
     have = pl.read_parquet_schema(local_path)
     for tcol in ("event_time", "transaction_time", "received_time"):
         if tcol not in have:
             continue
-        df = pl.scan_parquet(local_path).select(_book_exprs(tcol, have)).collect(engine="streaming")
+        lf = pl.scan_parquet(local_path).select(_book_exprs(tcol, have))
+        n_small = 0
+        if drop_tob:
+            key = ["time", "event_type", "final_update_id"]
+            small = (lf.filter(pl.col("event_type") == "snapshot").group_by(key).agg(pl.len().alias("_n"))
+                     .filter(pl.col("_n") < MIN_SNAPSHOT_ROWS).select(key).collect(engine="streaming"))
+            n_small = small.height
+            if n_small:
+                lf = lf.join(small.lazy(), on=key, how="anti", nulls_equal=True, maintain_order="left")
+        df = lf.collect(engine="streaming")
         if df.height == 0 or df["time"].null_count() < df.height:
-            return df
+            return df, n_small
     raise ValueError("no usable time column in order-book file")
 
 

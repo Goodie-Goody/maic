@@ -78,6 +78,8 @@ CHAIN_MODE = {"bybit": 1}      # how update ids link per venue (book_fast): Bybi
 # seconds within the hour). Binance update ids only ever increase, so id order is the
 # true order; rows inside a message keep their file order (stable sort).
 SORT_BY_ID = {"binance"}
+# Venues whose files mix a top-of-book feed into the deep book (Bybit 2025-26)
+DROP_TOB = {"bybit"}
 BIG_HOUR_ROWS = 1_500_000      # replay hours bigger than this in quarter-hour pieces (memory)
 
 
@@ -206,9 +208,9 @@ def build_series(root: str, venue: str, symbol: str, start: date, end: date,
         # order books: no prefetch (a busy hour is several GB as text); read + convert streaming
         for d, h, path in hours_b:
             hour_start = datetime(d.year, d.month, d.day, h, tzinfo=timezone.utc)
-            rows = io.with_local_copy(path, read_book_file)
-            rows, n_tob = drop_top_of_book_snapshots(rows)
-            if venue in SORT_BY_ID and rows.height:
+            rows, n_tob = io.with_local_copy(path, lambda f: read_book_file(f, drop_tob=venue in DROP_TOB))
+            if venue in SORT_BY_ID and rows.height and \
+                    not rows["final_update_id"].drop_nulls().is_sorted():      # only sort when needed
                 rows = rows.sort("final_update_id", maintain_order=True, nulls_last=True)
             stats["book_tob_snapshots_dropped"] = stats.get("book_tob_snapshots_dropped", 0) + n_tob
             chk = raw_hour_check("orderbook", rows, hour_start)
