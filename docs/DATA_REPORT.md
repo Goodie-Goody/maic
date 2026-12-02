@@ -1,0 +1,207 @@
+# MAIC v2 — Data report (CryptoHFTData spot, Jun 2025 → Nov 2026)
+
+Living document: every data problem found, how it was measured, and what the
+pipeline does about it. Numbers come from runs on `pipeline-vm`; the commit
+that handles each issue is given so the treatment can be checked in code.
+Raw files are never edited: problems are **flagged and excluded**, or the
+rebuild is made robust to them.
+
+Last updated: 2 Dec 2026.
+
+---
+
+## 1. Source and scope
+
+| Item | Value |
+|---|---|
+| Provider | CryptoHFTData (paid API), hourly Parquet files (zstd) |
+| Venues (spot) | Binance (`binance_spot`), Bybit (`bybit_spot`), OKX (`okx_spot`) |
+| Pairs | BTC-USDT, ETH-USDT, SOL-USDT (OKX names them `BTC-USDT` …) |
+| Data kinds | trades; L2 order book (snapshots + incremental updates) |
+| Period requested | 2025-06-28 → 2026-11-28 (UTC) |
+| Series | 3 venues × 3 pairs = 9; × 2 kinds = 18 file series |
+| Stored at | `gs://maic-v2-data/maic_v2/raw/{venue}_spot/{kind}/{SYMBOL}/{YYYY-MM-DD}/{HH}.parquet` |
+
+Provider documentation describes the file layout and states "full L2 depth,
+with snapshots and all incremental updates", but gives no column dictionary
+on its main docs page. None of the issues below were documented there.
+
+## 2. Download completeness
+
+| Measure | Value |
+|---|---|
+| Hourly files expected | 224,208 |
+| Stored | 223,371 |
+| Missing (provider has no file) | 837 (0.37%) |
+| Download errors | 0 |
+
+Missing hours are not random: they form **outage blocks**, nearly identical
+for every pair on a venue (so a venue/collector outage, not a pair problem).
+
+| When (UTC) | Venue | Approx. length |
+|---|---|---|
+| 2025-06-28 00:00–05:00 | all | 6 h (provider history starts ~06:00) |
+| 2025-09-12 | OKX (some series) | 1 h |
+| 2026-04-04 → 04-05 | Binance | ~40 h |
+| 2026-04-09 → 04-10 | Binance | ~18 h |
+| 2026-04-09 → 04-10 | OKX | ~11 h |
+| 2026-04-11 → 04-14 | Bybit (trades and book) | ~61 h continuous |
+| 2026-06-23 → 06-25 | OKX | ~51 h continuous |
+
+Three venues dark within the same fortnight (April 2026) points to the
+provider's recorder rather than the exchanges.
+
+**Treatment:** a missing hour is a gap. Trade features in it are left empty
+(not zero), the first 15 min after it are flagged not warm
+(`qc_trades_warm`), the order book is invalid until re-anchored, and labels
+whose 30-min horizon touches a gap are dropped (commit `b146290`,
+`mark_trade_gaps`; label rule to be added in Step 6).
+
+A second independent source (our own `crypto-lob-stream` capture) was
+considered for patching and cross-checking and **rejected**: it has silent
+gaps of its own, and it starts in June 2026 (Binance) / September 2026 (OKX,
+Bybit), so it cannot cover the April 2026 outages.
+
+## 3. File formats differ by venue and over time
+
+| | Binance | Bybit | OKX |
+|---|---|---|---|
+| Book depth carried by the feed | ~10,000 levels/side | 50 levels/side | 400 levels/side |
+| `first_update_id` | present | empty | empty |
+| `final_update_id` | present | present | present |
+| `prev_final_update_id` | empty | empty | empty before Oct 2026, present after |
+| `order_count` column | — | present (2025) | absent in 2025 files, present by Oct 2026 |
+| Time unit of timestamps | varies; detected from magnitude (s/ms/µs/ns) | | |
+| Price / quantity | stored as text | | |
+
+**Consequence for the target:** Bybit's 50 levels reach only ~3.3 bps (BTC),
+~5.3 bps (ETH), ~42 bps (SOL) from the mid. **2 bps** is the widest band
+covered 100% of the time on every venue and pair, so the stress target is
+depth within 2 bps. Bands a venue does not cover are stored as empty, never
+as an under-count (commit `dd7095a`).
+
+## 4. Snapshot regimes (when can the order book be rebuilt?)
+
+Measured on one full day per month (the 15th; 28/29 Jun for June 2025), all
+24 hour files, with `pipeline/diag_snapshots.py`. "Chained" = share of
+update messages whose ids link to the previous message (so a lost message
+would be detectable).
+
+| Period | Binance | Bybit | OKX |
+|---|---|---|---|
+| Jun 2025 | 175 snapshots on the first day, then almost none | snapshots plentiful | **no snapshots** |
+| Jul 2025 – Aug 2026 | ~0 per day (a few in Apr & Jul 2026) | deep-book snapshots a few per day | **none until Apr 2026**; 2–7/day Apr–Aug 2026 |
+| Sep 2026 | ~25/day | ~8/day | ~30/day |
+| Oct – Nov 2026 | ~25/day (≈ hourly) | 25–62/day | ~25/day, ids chained |
+
+The provider appears to have switched to regular (≈ hourly) snapshots on all
+venues around September 2026.
+
+**Consequences:**
+
+* **OKX before April 2026 cannot be rebuilt** (no starting snapshot, no id
+  links). OKX, the held-out test venue, is therefore evaluated on
+  **April–November 2026** only (decision 1 Dec 2026). OKX trades are complete
+  for the whole period.
+* Binance and Bybit can be rebuilt **by carrying the book forward** from a
+  snapshot, month after month, as long as update ids chain (commit
+  `4b36c80`).
+
+## 5. Binance 2025: messages stored out of order
+
+Example: `binance BTCUSDT 2025-07-01 13:00` — 35,968 messages, of which
+**4,340 are out of time order** in the file (whole 100 ms messages displaced
+by a few seconds). Read top to bottom this looks like 10,140 chain breaks
+and 4,340 "backwards" messages; the first full-month test therefore showed
+~35,700 apparent gaps in July 2025 and the book was never valid.
+
+After sorting messages by update id: **0 breaks**, and none across the
+boundary with the next hour file (that file starts exactly where this one
+ends). So no messages were lost — only stored out of order.
+
+**Treatment:** Binance messages are put back in update-id order before the
+rebuild (ids only ever increase; rows within a message keep their order).
+Commit `4dc6e7d`; a test shuffles messages and fails without the sort.
+
+*Open:* exact period affected (Oct 2026 files are in order) — to be reported
+per month from the rebuild's gap counts.
+
+## 6. Bybit 2025–mid 2026: two feeds mixed in one file
+
+Example: `bybit BTCUSDT 2025-07-02 15:00` — 6.15 M rows:
+
+| Message type | Messages | Rows per message | Id sequence |
+|---|---|---|---|
+| "snapshot" | 63,038 (every 10–20 ms) | always ≤ 6 | ~16.5 M (its own) |
+| "update" | 120,917 | median 15, max 2,028 | ~38.5 M (separate) |
+
+The tiny "snapshots" are a **top-of-book feed** interleaved with the deep
+book's updates. Treated as snapshots, each one wiped the deep book to ~3
+levels many times a second (observed book: 1–8 levels instead of 50), and
+mixing two id sequences made chaining look partial (40–86%).
+
+**Treatment:** any "snapshot" message with fewer than 20 rows is dropped (a
+real full-book snapshot has 100+ rows); the deep feed is chained by
+`final id = previous + 1` (commit `3a853b4`). After the fix the July 2025
+book holds 50/50 levels.
+
+Busy Bybit hours in July 2025 reach **~10 M rows**; reading them as text
+needed > 4 GB per process. Files are now read and converted in a streaming
+way and huge hours replayed in quarter-hour pieces (commits `3a853b4`,
+`193d946`).
+
+*Open:* exact date the top-of-book feed stops (chaining reaches 1.0 by June
+2026).
+
+## 7. Lost messages and self-healing
+
+A lost update message (genuine gap in the id chain) used to invalidate the
+book until the next snapshot — in 2025 that could be weeks. The rebuild now
+**self-heals**: the book keeps updating, is marked not valid for a 10-minute
+cooling-off, then trusted again; whenever the book is crossed, the older of
+the two crossing levels is removed as a phantom (commit `3a853b4`).
+
+**Validation** (`pipeline/validate_healing.py`): on 5–6 Oct 2026, where hourly
+snapshots give the true book, the test book kept only the first snapshot and
+had one update message deleted per hour on purpose:
+
+| | Binance BTC | Bybit BTC |
+|---|---|---|
+| Deleted messages | 96 | 89 |
+| 2 bps depth within 1% of truth, 10–60 min after a loss | 99.4% of seconds | 97–98% |
+| Median depth error | 0 | 0 |
+| Mid-price error (p99) | 0 bps | 0 bps |
+| Crossed books | 0 | 0 |
+
+## 8. Checks run on every rebuilt month (quality report)
+
+Written to `quality/features_quality.parquet` (one row per series-month) and
+`quality/raw_hours/{series}/{month}.parquet` (one row per hour file):
+
+* **Checkpoint 1 — raw hours:** rows outside the hour, time going backwards,
+  impossible prices/sizes, unknown sides/types, duplicate trade ids. Hours
+  with > 5% bad rows are treated as missing.
+* **Checkpoint 2 — rebuilt book:** valid share, crossed share, mid vs last
+  trade price (bps), depth when freshly anchored vs > 1 day since a
+  snapshot, gaps, heals, repairs, top-of-book messages dropped.
+* **Checkpoint 3 — features:** missing-value shares and ranges (to do).
+
+First results (test months, Sep–Oct 2026, all 9 series): book valid 1.0,
+crossed 0.0, mid-vs-trade gap 0.0006 bps (Binance BTC) to 0.42 bps (SOL,
+≈ half a price tick).
+
+## 9. Trade data notes
+
+* Trade counts vary strongly with market activity: e.g. Binance BTC
+  ~100–500k trades/hour in Nov 2025 vs ~15–60k in Aug 2026.
+* No duplicate or impossible trades found in spot checks; full counts come
+  from checkpoint 1.
+
+## 10. Open items
+
+- [ ] Per-month gap / heal / repair counts for all series (from the full rebuild)
+- [ ] Binance out-of-order period: first and last affected month
+- [ ] Bybit top-of-book feed: last affected month
+- [ ] OKX message ordering in Apr–Sep 2026 (no id links to check against)
+- [ ] Checkpoint 3 feature report
+- [ ] Ask the provider to confirm: Binance ordering, Bybit mixed feeds, snapshot policy change (Sep 2026)
