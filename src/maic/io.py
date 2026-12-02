@@ -17,6 +17,16 @@ from pathlib import Path
 import polars as pl
 
 
+def _tmp_dir():
+    """Scratch space for files passing to/from the bucket: RAM (/dev/shm) if
+    available. The VM's standard disk is slow (tens of MB/s), and with many
+    workers the temporary files alone made the whole run wait on the disk."""
+    d = os.environ.get("MAIC_TMPDIR") or "/dev/shm"
+    return d if os.path.isdir(d) and os.access(d, os.W_OK) else None
+
+
+TMP_DIR = _tmp_dir()
+
 _GCS_CLIENT = None
 _GCS_LOCK = threading.Lock()
 
@@ -96,7 +106,7 @@ def with_local_copy(path: str, fn):
     """Call fn(local_path) on a local copy of the file (downloaded if gs://)."""
     if _is_gcs(path):
         bucket, blob = _split_gcs(path)
-        with tempfile.NamedTemporaryFile(suffix=".parquet", delete=False) as tmp:
+        with tempfile.NamedTemporaryFile(suffix=".parquet", delete=False, dir=TMP_DIR) as tmp:
             _gcs().bucket(bucket).blob(blob).download_to_filename(tmp.name)
         try:
             return fn(tmp.name)
@@ -110,7 +120,7 @@ def read_parquet(path: str, columns: list[str] | None = None, only_existing: boo
     file lacks are silently left out (venues differ slightly)."""
     if _is_gcs(path):
         bucket, blob = _split_gcs(path)
-        with tempfile.NamedTemporaryFile(suffix=".parquet", delete=False) as tmp:
+        with tempfile.NamedTemporaryFile(suffix=".parquet", delete=False, dir=TMP_DIR) as tmp:
             _gcs().bucket(bucket).blob(blob).download_to_filename(tmp.name)
         try:
             return _read_local(tmp.name, columns, only_existing)
@@ -122,7 +132,7 @@ def read_parquet(path: str, columns: list[str] | None = None, only_existing: boo
 def write_parquet(df: pl.DataFrame, path: str) -> None:
     if _is_gcs(path):
         bucket, blob = _split_gcs(path)
-        with tempfile.NamedTemporaryFile(suffix=".parquet", delete=False) as tmp:
+        with tempfile.NamedTemporaryFile(suffix=".parquet", delete=False, dir=TMP_DIR) as tmp:
             df.write_parquet(tmp.name, compression="snappy")
         try:
             _gcs().bucket(bucket).blob(blob).upload_from_filename(tmp.name)
