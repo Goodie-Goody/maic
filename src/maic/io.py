@@ -85,16 +85,25 @@ def read_bytes(path: str) -> bytes:
     return Path(path).read_bytes()
 
 
-def read_parquet(path: str, columns: list[str] | None = None) -> pl.DataFrame:
+def _read_local(path: str, columns, only_existing: bool) -> pl.DataFrame:
+    if columns is not None and only_existing:
+        have = pl.read_parquet_schema(path)
+        columns = [c for c in columns if c in have]
+    return pl.read_parquet(path, columns=columns)
+
+
+def read_parquet(path: str, columns: list[str] | None = None, only_existing: bool = False) -> pl.DataFrame:
+    """Read a parquet file (local or gs://). With only_existing, columns the
+    file lacks are silently left out (venues differ slightly)."""
     if _is_gcs(path):
         bucket, blob = _split_gcs(path)
         with tempfile.NamedTemporaryFile(suffix=".parquet", delete=False) as tmp:
             _gcs().bucket(bucket).blob(blob).download_to_filename(tmp.name)
         try:
-            return pl.read_parquet(tmp.name, columns=columns)
+            return _read_local(tmp.name, columns, only_existing)
         finally:
             os.remove(tmp.name)
-    return pl.read_parquet(path, columns=columns)
+    return _read_local(path, columns, only_existing)
 
 
 def write_parquet(df: pl.DataFrame, path: str) -> None:

@@ -70,17 +70,27 @@ def raw_hour_check(kind: str, norm: pl.DataFrame, hour_start: datetime) -> dict:
     return out
 
 
+TRADE_COLS = ["trade_time", "event_time", "received_time", "price", "quantity", "is_buyer_maker", "trade_id"]
+BOOK_COLS = ["event_time", "transaction_time", "received_time", "event_type", "side", "price", "quantity",
+             "first_update_id", "final_update_id", "prev_final_update_id"]
+
+
+def _reader(cols):
+    return lambda p: io.read_parquet(p, cols, only_existing=True)
+
+
 def _prefetch(paths, read):
-    """Yield read(path) for each path, reading the next two in the background."""
+    """Yield read(path) for each path, downloading the next one in the background
+    (one ahead only: an order-book hour can be a few hundred MB in memory)."""
     from concurrent.futures import ThreadPoolExecutor
     paths = list(paths)
-    with ThreadPoolExecutor(2) as pool:
-        futs = [pool.submit(read, p) for p in paths[:2]]
+    with ThreadPoolExecutor(1) as pool:
+        nxt = pool.submit(read, paths[0]) if paths else None
         for i in range(len(paths)):
-            if i + 2 < len(paths):
-                futs.append(pool.submit(read, paths[i + 2]))
-            yield futs[i].result()
-            futs[i] = None
+            cur = nxt.result()
+            nxt = pool.submit(read, paths[i + 1]) if i + 1 < len(paths) else None
+            yield cur
+            del cur
 
 
 def mark_trade_gaps(feats: pl.DataFrame, present_hours: set, bar_seconds: int, warmup_bars: int) -> pl.DataFrame:
@@ -129,7 +139,7 @@ def build_series(root: str, venue: str, symbol: str, start: date, end: date,
     trade_bars, prev_price, present = [], None, set()
     stats["raw_hours"] = []
     hours_t = list(raw_hours(root, ex, "trades", vsym, start, end, known))
-    for (d, h, path), raw in zip(hours_t, _prefetch([x[2] for x in hours_t], io.read_parquet)):
+    for (d, h, path), raw in zip(hours_t, _prefetch([x[2] for x in hours_t], _reader(TRADE_COLS))):
         hs = datetime(d.year, d.month, d.day, h, tzinfo=timezone.utc)
         tr = normalize_trades(raw)
         del raw
@@ -154,7 +164,7 @@ def build_series(root: str, venue: str, symbol: str, start: date, end: date,
         book_bars = []
         stats["book_hour_breaks"] = 0
         hours_b = list(raw_hours(root, ex, "orderbook", vsym, book_start or start, end, known))
-        for (d, h, path), raw in zip(hours_b, _prefetch([x[2] for x in hours_b], io.read_parquet)):
+        for (d, h, path), raw in zip(hours_b, _prefetch([x[2] for x in hours_b], _reader(BOOK_COLS))):
             hour_start = datetime(d.year, d.month, d.day, h, tzinfo=timezone.utc)
             rows = normalize_book(raw)
             del raw
