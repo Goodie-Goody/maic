@@ -79,6 +79,23 @@ def _reader(cols):
     return lambda p: io.read_parquet(p, cols, only_existing=True)
 
 
+def _memlog(kind, hs, rows, extra=""):
+    """MAIC_MEMLOG=1: print each hour's rows and this process's memory (to find memory hogs)."""
+    import os
+    import sys
+    if not os.environ.get("MAIC_MEMLOG"):
+        return
+    rss = "?"
+    try:
+        for line in open("/proc/self/status"):
+            if line.startswith("VmRSS:"):
+                rss = int(line.split()[1]) // 1024
+    except OSError:
+        pass
+    print(f"[mem] pid {os.getpid()} {kind:9s} {hs:%Y-%m-%d %H}:00 rows {rows:>10,} rss {rss} MB {extra}",
+          file=sys.stderr, flush=True)
+
+
 def _prefetch(paths, read):
     """Yield read(path) for each path, downloading the next one in the background
     (one ahead only: an order-book hour can be a few hundred MB in memory)."""
@@ -144,6 +161,7 @@ def build_series(root: str, venue: str, symbol: str, start: date, end: date,
         tr = normalize_trades(raw)
         del raw
         chk = raw_hour_check("trades", tr, hs)
+        _memlog("trades", hs, tr.height)
         stats["raw_hours"].append(chk)
         if tr.is_empty() or chk["bad_share"] > MAX_BAD_SHARE:
             continue                       # checkpoint 1 failed: treat the hour as missing
@@ -178,6 +196,8 @@ def build_series(root: str, venue: str, symbol: str, start: date, end: date,
             state.expected_hour = hour_start + timedelta(hours=1)
             photos, state = replay(rows, sample_seconds, start=hour_start + timedelta(seconds=sample_seconds),
                                    end=hour_start + timedelta(hours=1, seconds=sample_seconds), state=state)
+            _memlog("orderbook", hour_start, rows.height,
+                    f"levels {len(state.bids)}/{len(state.asks)} valid {state.valid} snaps {state.n_snapshots}")
             if not photos.is_empty():
                 book_bars.append(photos_to_bars(photos, cfg.bar_seconds))
             stats["book_hours"] += 1
