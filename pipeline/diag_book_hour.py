@@ -30,6 +30,12 @@ print("columns:", raw.schema)
 print(raw.head(3))
 if "event_type" in raw.columns:
     print(raw.group_by("event_type").len().sort("len", descending=True))
+msgs = raw.group_by(["event_time", "event_type", "final_update_id"], maintain_order=True).agg(pl.len().alias("rows"))
+print("messages per type (count, median / max rows per message):")
+print(msgs.group_by("event_type").agg(pl.len().alias("messages"), pl.col("rows").median().alias("median_rows"),
+                                       pl.col("rows").max().alias("max_rows")))
+print("first 12 messages in file order:")
+print(msgs.head(12))
 for c in ("first_update_id", "final_update_id", "prev_final_update_id"):
     if c in raw.columns:
         print(f"{c}: nulls {raw[c].null_count():,} of {raw.height:,}, min {raw[c].min()}, max {raw[c].max()}")
