@@ -161,7 +161,8 @@ def mark_trade_gaps(feats: pl.DataFrame, present_hours: set, bar_seconds: int, w
 def build_series(root: str, venue: str, symbol: str, start: date, end: date,
                  cfg: FeatureConfig | None = None, sample_seconds: float = 1.0,
                  with_book: bool = True, known: set | None = None,
-                 book_state: BookState | None = None, book_start: date | None = None) -> tuple[pl.DataFrame, dict]:
+                 book_state: BookState | None = None, book_start: date | None = None,
+                 photo_sink=None) -> tuple[pl.DataFrame, dict]:
     """Returns (features table, stats). Stats count hours, book gaps, snapshots.
 
     known: optional set of stored raw paths (one listing instead of a lookup per hour).
@@ -169,6 +170,8 @@ def build_series(root: str, venue: str, symbol: str, start: date, end: date,
     (e.g. the end of the previous month) instead of starting empty; the book
     is then replayed from book_start (default: start). The final book state is
     returned in stats["_book_state"]; per-hour raw checks in stats["raw_hours"].
+    photo_sink: optional callable given each hour's per-second book photos
+    (used to save them, so bars can be re-made later without a rebuild).
     """
     cfg = cfg or FeatureConfig()
     ex = VENUES.get(venue, venue)
@@ -236,6 +239,8 @@ def build_series(root: str, venue: str, symbol: str, start: date, end: date,
                 photos, state = replay(rows, sample_seconds, start=hour_start + timedelta(seconds=sample_seconds),
                                        end=hour_start + timedelta(hours=1, seconds=sample_seconds), state=state,
                                        **opts)
+            if photo_sink is not None and not photos.is_empty():
+                photo_sink(photos)
             _memlog("orderbook", hour_start, rows.height,
                     f"levels {len(state.bids)}/{len(state.asks)} valid {state.valid} snaps {state.n_snapshots}")
             if not photos.is_empty():

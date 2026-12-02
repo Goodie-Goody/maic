@@ -45,6 +45,38 @@ def feature_path(data_root: str, features_dir: str, sid: str, ym: str) -> str:
     return io.join(data_root, features_dir, sid, f"{ym}.parquet")
 
 
+class PhotoWriter:
+    """Save per-second book photos as one file per day:
+    {data_root}/photos/{series}/{YYYY-MM}/{YYYY-MM-DD}.parquet
+
+    Only photos inside (lo, hi] are kept (the lead-in day belongs to the
+    previous month). A photo at 00:00:00 summarises the second before
+    midnight, so it goes in the previous day's file, like bars."""
+
+    def __init__(self, data_root: str, sid: str, lo: datetime, hi: datetime):
+        self.root, self.sid, self.lo, self.hi = data_root, sid, lo, hi
+        self.day, self.parts, self.days_written = None, [], 0
+
+    def __call__(self, ph: pl.DataFrame):
+        ph = ph.filter((pl.col("time") > self.lo) & (pl.col("time") <= self.hi))
+        if ph.is_empty():
+            return
+        ph = ph.with_columns((pl.col("time") - pl.duration(microseconds=1)).dt.date().alias("_day"))
+        for (d,), part in ph.partition_by("_day", as_dict=True, maintain_order=True).items():
+            if self.day is not None and d != self.day:
+                self.flush()
+            self.day = d
+            self.parts.append(part.drop("_day"))
+
+    def flush(self):
+        if self.parts:
+            df = pl.concat(self.parts)
+            path = io.join(self.root, "photos", self.sid, self.day.strftime("%Y-%m"), f"{self.day:%Y-%m-%d}.parquet")
+            io.write_parquet(df, path)
+            self.days_written += 1
+        self.parts = []
+
+
 def state_path(data_root: str, sid: str, ym: str) -> str:
     return io.join(data_root, "book_state", sid, f"{ym}.npz")
 
@@ -148,11 +180,15 @@ def run_job(job: dict) -> dict:
         state_in = job.get("state_in")
         state = load_state(state_in) if state_in and io.exists(state_in) else None
         out["book_from"] = "previous month" if state is not None else "fresh (one-day lead-in)"
-        feats, stats = build_series(job["raw_root"], venue, symbol, first - timedelta(days=1), last, cfg,
-                                    with_book=job["with_book"], known=known, book_state=state,
-                                    book_start=first if state is not None else None)
         lo = datetime(first.year, first.month, first.day, tzinfo=timezone.utc)
         hi = datetime(last.year, last.month, last.day, tzinfo=timezone.utc) + timedelta(days=1)
+        photos = PhotoWriter(job["data_root"], sid, lo, hi) if job.get("save_photos", True) else None
+        feats, stats = build_series(job["raw_root"], venue, symbol, first - timedelta(days=1), last, cfg,
+                                    with_book=job["with_book"], known=known, book_state=state,
+                                    book_start=first if state is not None else None, photo_sink=photos)
+        if photos is not None:
+            photos.flush()
+            out["photo_days"] = photos.days_written
         # a bar is labelled by its END time: bar (T-1min, T] belongs to the month it covers,
         # so a month holds bars ending in (month start, month end]
         feats = feats.filter((pl.col("time") > lo) & (pl.col("time") <= hi))

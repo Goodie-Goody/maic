@@ -198,6 +198,19 @@ Notes:
   reading/processing such an hour peaked at ~6 GB in one process before the
   streaming filter (commit after `0ba960f`).
 
+## 7c. What the rebuild stores
+
+| Folder | Content | Use |
+|---|---|---|
+| `raw/` | downloaded hourly files (~450 GB) | the source; never edited |
+| `photos/{series}/{YYYY-MM}/{YYYY-MM-DD}.parquet` | one row per second: valid, best bid/ask, mid, spread, depth within 1/2/5/10/25 bps per side, level counts, crossed, reach, snapshot age | re-make bars of any size, or a per-second target, without rebuilding |
+| `book_state/{series}/{YYYY-MM}.npz` | the full book at each month end | rerun any single month on its own |
+| `features/{series}/{YYYY-MM}.parquet` | 1-minute bars: trade + book features, qc flags | model inputs |
+| `quality/` | per series-month report; per hour raw checks | this report |
+
+The full book (all levels, every second) is not stored: terabytes, and
+recoverable from `raw/` + `book_state/`.
+
 ## 8. Checks run on every rebuilt month (quality report)
 
 Written to `quality/features_quality.parquet` (one row per series-month) and

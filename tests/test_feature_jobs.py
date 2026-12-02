@@ -56,6 +56,11 @@ def test_build_two_months_then_resume(tmp_path):
     assert first["qc_trades_warm"].item() and first["qc_book_valid_frac"].item() == 1.0
     assert (Path(out) / "book_state" / "binance.BTCUSDT" / "2025-07.npz").exists()
     assert (Path(out) / "quality" / "raw_hours" / "binance.BTCUSDT" / "2025-08.parquet").exists()
+    # per-second photos, one file per day; the photo at midnight belongs to the day before
+    ph_jul = pl.read_parquet(Path(out) / "photos" / "binance.BTCUSDT" / "2025-07" / "2025-07-31.parquet")
+    ph_aug = pl.read_parquet(Path(out) / "photos" / "binance.BTCUSDT" / "2025-08" / "2025-08-01.parquet")
+    assert ph_jul.height == 3 * 3600 and ph_jul["time"].max() == datetime(2025, 8, 1, tzinfo=timezone.utc)
+    assert ph_aug.height == 2 * 3600 and ph_aug["valid"].all() and "bid_2" in ph_aug.columns
     st = json.loads((tmp_path / "f_status.json").read_text())
     assert st["finished"] and st["ok"] == 2 and st["error"] == 0 and st["name"] == "features"
     q = [json.loads(x) for x in (tmp_path / "f_quality.jsonl").read_text().splitlines()]
