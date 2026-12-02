@@ -5,7 +5,7 @@ what the replay makes of it. Read-only.
 """
 import os
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 os.environ.setdefault("GCE_METADATA_MTLS_MODE", "none")
@@ -50,6 +50,31 @@ if "first_update_id" in msgs.columns and msgs["first_update_id"].null_count() < 
     print(brk.with_columns((pl.col("first_update_id") - pl.col("prev_msg_final") - 1).alias("ids_missing")).head(8))
     print("first backwards messages:")
     print(back.head(6))
+    # same, after putting messages in id order (does the chain become complete?)
+    def breaks_sorted(m):
+        m = m.filter(pl.col("event_type") == "update").sort("final_update_id")
+        m = m.with_columns(pl.col("final_update_id").shift(1).alias("pf"))
+        return m.filter(pl.col("first_update_id") > pl.col("pf") + 1)
+    bs = breaks_sorted(msgs)
+    print(f"after sorting by update id: {bs.height:,} breaks; out-of-time-order messages in file: "
+          f"{(msgs['event_time'].diff() < 0).sum():,}")
+    if bs.height:
+        print(bs.with_columns((pl.col("first_update_id") - pl.col("pf") - 1).alias("ids_missing")).head(5))
+    # across the boundary with the next hour file
+    from datetime import timedelta as _td
+    nxt_hour = datetime.combine(day, datetime.min.time()) + _td(hours=hour + 1)
+    p2 = local_path(root, ex, "orderbook", venue_symbol(ex, symbol), nxt_hour.date(), nxt_hour.hour)
+    try:
+        raw2 = io.read_parquet(p2)
+        m2 = raw2.group_by(["event_time", "event_type", "final_update_id"], maintain_order=True).agg(agg)
+        both = pl.concat([msgs, m2])
+        print(f"this hour + next hour, sorted: {breaks_sorted(both).height:,} breaks "
+              f"(vs {bs.height + breaks_sorted(m2).height:,} inside the two hours separately)")
+        lo2 = m2["final_update_id"].min()
+        print(f"messages in the next file with ids below this file's max: {(m2['final_update_id'] < msgs['final_update_id'].max()).sum():,}; "
+              f"this file's max id {msgs['final_update_id'].max()}, next file's min id {lo2}")
+    except Exception as e:  # noqa: BLE001
+        print(f"(next hour not checked: {e})")
 for c in ("first_update_id", "final_update_id", "prev_final_update_id"):
     if c in raw.columns:
         print(f"{c}: nulls {raw[c].null_count():,} of {raw.height:,}, min {raw[c].min()}, max {raw[c].max()}")
