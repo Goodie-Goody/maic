@@ -36,7 +36,7 @@ import polars as pl  # noqa: E402
 from maic import io  # noqa: E402
 from maic.data.cryptohftdata import VENUES, local_path, venue_symbol  # noqa: E402
 from maic.data.normalize import drop_top_of_book_snapshots, normalize_book  # noqa: E402
-from maic.data.series import BOOK_COLS, CHAIN_MODE  # noqa: E402
+from maic.data.series import BOOK_COLS, CHAIN_MODE, SORT_BY_ID  # noqa: E402
 from maic.features.book import BookState, replay  # noqa: E402
 
 BUCKETS = [(0, 60), (60, 300), (300, 600), (600, 1800), (1800, 3600), (3600, 10**9)]
@@ -80,6 +80,8 @@ def main():
                 n_missing += 1
                 continue
             b, _ = drop_top_of_book_snapshots(normalize_book(raw))
+            if a.venue in SORT_BY_ID and b.height:
+                b = b.sort("final_update_id", maintain_order=True, nulls_last=True)
             del raw
             hs = datetime(d.year, d.month, d.day, h, tzinfo=timezone.utc)
             win = dict(start=hs + timedelta(seconds=1), end=hs + timedelta(hours=1, seconds=1))

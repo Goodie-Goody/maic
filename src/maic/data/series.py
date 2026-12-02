@@ -74,6 +74,10 @@ TRADE_COLS = ["trade_time", "event_time", "received_time", "price", "quantity", 
 BOOK_COLS = ["event_time", "received_time", "event_type", "side", "price", "quantity",
              "first_update_id", "final_update_id", "prev_final_update_id"]
 CHAIN_MODE = {"bybit": 1}      # how update ids link per venue (book_fast): Bybit = final id + 1
+# Venues whose files can hold messages out of order (Binance 2025: shuffled by a few
+# seconds within the hour). Binance update ids only ever increase, so id order is the
+# true order; rows inside a message keep their file order (stable sort).
+SORT_BY_ID = {"binance"}
 BIG_HOUR_ROWS = 1_500_000      # replay hours bigger than this in quarter-hour pieces (memory)
 
 
@@ -204,6 +208,8 @@ def build_series(root: str, venue: str, symbol: str, start: date, end: date,
             hour_start = datetime(d.year, d.month, d.day, h, tzinfo=timezone.utc)
             rows = io.with_local_copy(path, read_book_file)
             rows, n_tob = drop_top_of_book_snapshots(rows)
+            if venue in SORT_BY_ID and rows.height:
+                rows = rows.sort("final_update_id", maintain_order=True, nulls_last=True)
             stats["book_tob_snapshots_dropped"] = stats.get("book_tob_snapshots_dropped", 0) + n_tob
             chk = raw_hour_check("orderbook", rows, hour_start)
             stats["raw_hours"].append(chk)

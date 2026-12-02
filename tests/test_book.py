@@ -195,3 +195,22 @@ def test_quarter_hour_pieces_give_the_same_features(tmp_path, monkeypatch):
     pieces, _ = build_series(root, "binance", "BTCUSDT", ROOT_T0.date(), ROOT_T0.date(), cfg)
     cols = [c for c in whole.columns if c.startswith(("book_", "qc_book"))]
     assert whole.select(cols).equals(pieces.select(cols))
+
+
+def test_binance_messages_out_of_order_are_put_back_in_id_order(tmp_path):
+    """Binance 2025 files hold whole messages shuffled by a few seconds: sorting by id fixes the chain."""
+    root = str(tmp_path)
+    write_fake_store(root, hours=2)
+    p = local_path(root, "binance_spot", "orderbook", "BTCUSDT", ROOT_T0.date(), 1)
+    b = pl.read_parquet(p)
+    import random
+    snap = b.filter(pl.col("event_type") == "snapshot")
+    upd = b.filter(pl.col("event_type") != "snapshot")
+    ids = upd["final_update_id"].unique(maintain_order=True).to_list()
+    random.Random(1).shuffle(ids)                              # whole messages out of order
+    shuffled = pl.concat([snap] + [upd.filter(pl.col("final_update_id") == i) for i in ids])
+    assert shuffled.height == b.height
+    io.write_parquet(shuffled, p)
+    cfg = FeatureConfig(bar_seconds=60, windows_s=(60, 300))
+    _, st = build_series(root, "binance", "BTCUSDT", ROOT_T0.date(), ROOT_T0.date(), cfg)
+    assert st["book_gaps"] == 0
