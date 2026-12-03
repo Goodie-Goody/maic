@@ -287,6 +287,38 @@ Bybit (all pairs) April 2026 (the 61-hour outage).
   beyond 5 bps are not used as model features; the target (2 bps) is
   unaffected.
 
+## 8c. Stress target sanity (Step 6, 3 Dec 2026)
+
+Run: `pipeline/03_make_labels.py`; report in `docs/labels/` (`summary.md`,
+`monthly.csv`, `series.csv`, `clean_events.csv`).
+
+| | Binance (each coin) | Bybit (each coin) | OKX (each coin, May–Nov 2026) |
+|---|---|---|---|
+| Events | 502–552 | 453–546 | 232–253 |
+| Clean (start known) | 486–532 | 372–527 | 230–252 |
+| Clean events per known month | 31–34 | 27–35 | 34–37 |
+| Known minutes | 92.5% | 80–98% | 40% (of the full period) |
+| Target rate (labelled minutes) | 2.2–2.4% | 2.2–2.4% | 2.3–2.6% |
+
+* About one event a day on every series: expected, because the threshold
+  is relative (the lowest 1% of the past week).
+* Events are short: median 2 min, 90% under 8 min, longest 129 min.
+* Bybit BTC has 81 censored starts, almost all Jul–Oct 2025 (more lost
+  messages, so more 10-minute healing periods).
+* About half of clean events have an event on another venue (same coin)
+  within ±15 min, and 40–60% on another coin (same venue): stress is often
+  market-wide.
+* **Events cluster at fixed clock times.** 17% start in the 21:00 UTC hour,
+  most at 21:44–21:50 in summer and 22:44 in winter, i.e. **17:44 New York
+  time all year**, near the CME daily maintenance break (17:00–18:00 ET).
+  A second cluster at **12:30–12:31 UTC in summer / 13:30–13:31 in winter =
+  08:30 New York time**, when US economic data is released. Fridays have the
+  most events (20%), Saturdays the fewest (9%). These are real depth drops,
+  but a clock can forecast them. Consequences: a calendar baseline (New York
+  minute of day + weekday) is added to the baselines, and results are
+  reported for all events and for unscheduled events (outside these two
+  windows).
+
 ## 9. Trade data notes
 
 * Trade counts vary strongly with market activity: e.g. Binance BTC
