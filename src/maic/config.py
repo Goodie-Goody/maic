@@ -92,6 +92,11 @@ class ExperimentConfig:
     unlock_holdout: bool = False
     # Simple rules scored next to the model: each is [column, "above"|"below"].
     baseline_rules: list[list[str]] = field(default_factory=list)
+    # Score baselines to run (see maic/baselines.py); [] = only the old 0/1 rules.
+    baselines: list[str] = field(default_factory=list)
+    # New York clock windows where stress is scheduled (maic/calendar.py);
+    # results are also reported on rows whose horizon avoids them.
+    scheduled_windows: list[list[str]] | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)

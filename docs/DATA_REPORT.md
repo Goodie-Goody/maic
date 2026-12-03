@@ -308,16 +308,19 @@ Run: `pipeline/03_make_labels.py`; report in `docs/labels/` (`summary.md`,
 * About half of clean events have an event on another venue (same coin)
   within ±15 min, and 40–60% on another coin (same venue): stress is often
   market-wide.
-* **Events cluster at fixed clock times.** 17% start in the 21:00 UTC hour,
-  most at 21:44–21:50 in summer and 22:44 in winter, i.e. **17:44 New York
-  time all year**, near the CME daily maintenance break (17:00–18:00 ET).
-  A second cluster at **12:30–12:31 UTC in summer / 13:30–13:31 in winter =
-  08:30 New York time**, when US economic data is released. Fridays have the
+* **Events cluster at fixed clock times.** 21% start between 17:00 and 18:00
+  New York time, most at **17:44** (21:44 UTC in summer, 22:44 in winter),
+  **every day of the week, weekends included**, so it is not tied to
+  exchange or futures trading hours; the cause is unknown (possibly a daily
+  routine of market makers or the venues). A second cluster at **08:30 New
+  York time** on weekdays (6% of events; US economic data releases), and a
+  smaller one at 09:30–10:00 (US stock open, 10:00 data). Fridays have the
   most events (20%), Saturdays the fewest (9%). These are real depth drops,
-  but a clock can forecast them. Consequences: a calendar baseline (New York
-  minute of day + weekday) is added to the baselines, and results are
-  reported for all events and for unscheduled events (outside these two
-  windows).
+  but a clock can forecast them. Consequences (agreed 3 Dec): a calendar
+  baseline (New York time of day + day type) is added to the baselines, and
+  results are reported for all rows and for rows whose 30-minute horizon
+  avoids the scheduled windows (17:30–18:00 daily; 08:25–08:45 and
+  09:25–10:10 on weekdays; `maic/calendar.py`).
 
 ## 9. Trade data notes
 

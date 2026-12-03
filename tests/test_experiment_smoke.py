@@ -42,3 +42,64 @@ def test_full_pipeline_runs(tmp_path, features):
     assert pred["time"].min() >= T0 + timedelta(hours=7)
     saved = json.loads(Path(tmp_path / "results" / "smoke" / "metrics.json").read_text())
     assert saved["name"] == "smoke"
+
+
+def test_baselines_only_run(tmp_path, features):
+    """model: none -> every score baseline runs, on all rows and unscheduled rows."""
+    ev_cfg = EventConfig(measure="RV_300s", direction="above", quantile=0.95, lookback_minutes=120,
+                         min_duration_minutes=2, cooldown_minutes=30, horizon_minutes=15)
+    root = str(tmp_path / "store")
+    for asset in features["asset"].unique().to_list():
+        f = features.filter(pl.col("asset") == asset)
+        io.write_asset_table(f, root, "features", asset)
+        labels, events = build_event_labels(f, ev_cfg, bar_seconds=10, refresh_minutes=10)
+        io.write_asset_table(labels, root, "labels", asset)
+        io.write_parquet(events, io.join(root, "events", f"{asset}.parquet"))
+    iso = lambda h: (T0 + timedelta(hours=h)).isoformat()  # noqa: E731
+    names = ["base_rate", "clock", "rule:RV_300s:above", "combined", "recent_same", "recent_other", "hmm"]
+    cfg = ExperimentConfig(
+        name="base", assets=["BTCUSDT", "ETHUSDT", "SOLUSDT"], data_root=root,
+        results_dir=str(tmp_path / "results"), events=ev_cfg,
+        split=SplitConfig(folds=[(iso(0), iso(7), iso(7), iso(12))], embargo_minutes=15),
+        model=ModelConfig(name="none"), baselines=names,
+        baseline_rules=[["RV_300s", "above"], ["Kyle_lambda_300s", "above"]],
+        scheduled_windows=[["daily", "03:00", "03:30"]],   # T0 = 00:00 UTC = 19:00 NY: 08:00-08:30 UTC
+    )
+    res = run_experiment(cfg)
+    fold = res["folds"][0]
+    assert set(fold["scores"]) == set(names)
+    assert fold["test_rows_unscheduled"] < fold["test_rows"]
+    for n in names:
+        assert fold["scores"][n]["all"]["n"] > 0 and "unscheduled" in fold["scores"][n]
+    br = fold["scores"]["base_rate"]["all"]
+    assert abs(br["pr_auc"] - br["base_rate"]) < 1e-9            # a constant score is worth the base rate
+    assert fold["scores"]["hmm"]["all"]["roc_auc"] == fold["scores"]["hmm"]["all"]["roc_auc"]  # not NaN
+    sc = pl.read_parquet(tmp_path / "results" / "base" / "fold_1" / "scores.parquet")
+    assert {"time", "asset", "y_true", "unscheduled", "clock", "hmm"} <= set(sc.columns)
+    import subprocess
+    import sys
+    script = Path(__file__).resolve().parents[1] / "pipeline" / "04b_summarise.py"
+    r = subprocess.run([sys.executable, str(script), "--name", "base", "--results", str(tmp_path / "results"),
+                        "--n-boot", "5", "--out", str(tmp_path / "sum")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    pooled = pl.read_csv(tmp_path / "sum" / "pooled.csv")
+    assert set(pooled["subset"]) == {"all", "unscheduled"} and pooled.height == 2 * len(names)
+
+
+def test_clock_and_recent_scores_by_hand():
+    from maic.baselines import clock_score, recent_events_score
+    t = [T0 + timedelta(minutes=i) for i in range(4 * 1440)]
+    y = [1.0 if (i % 1440) == 600 else 0.0 for i in range(len(t))]     # onset row at 10:00 UTC daily
+    df = pl.DataFrame({"time": t, "asset": ["a"] * len(t), "target": y}).with_columns(
+        pl.col("time").dt.cast_time_unit("us"))
+    tr, te = df.head(3 * 1440), df.tail(1440)
+    _, s = clock_score(tr, te, "target", prior=1.0)
+    assert s[600] == s.max() and s[600] > 10 * s[0]           # the clock learns the daily time
+    ev = pl.DataFrame({"asset": ["a", "b"], "start": [T0 + timedelta(minutes=100)] * 2}).with_columns(
+        pl.col("start").dt.cast_time_unit("us"))
+    both = pl.concat([df.head(200), df.head(200).with_columns(pl.lit("b").alias("asset"))])
+    same = recent_events_score(both, ev, 15, 2, "same")
+    other = recent_events_score(both, ev, 15, 2, "other")
+    a = both["asset"].to_numpy() == "a"
+    assert same[a][101] == 0 and same[a][102] == 1 and same[a][116] == 1 and same[a][117] == 0  # known at 102
+    assert other[a][102] == 1 and other[~a][102] == 1

@@ -30,7 +30,7 @@ features:
   windows_s: [60, 300, 900]
 
 events:                      # depth collapse: depth within 2 bps < past-only 1st percentile for >= 2 min
-  measure: book_depth_2bps_min   # PROVISIONAL: 2 bps = widest band all venues cover on BTC; confirm on ETH/SOL
+  measure: book_depth_2bps_min   # 2 bps = widest band every venue covers (DATA_REPORT s.3)
   direction: below
   quantile: 0.01
   lookback_minutes: 10080    # 7 days
@@ -40,7 +40,10 @@ events:                      # depth collapse: depth within 2 bps < past-only 1s
 
 split:
   embargo_minutes: 60
-  folds:                     # expanding window, one test month per fold
+  folds:                     # expanding window, one test month per fold (Oct 2025 -> Nov 2026)
+    - ["2025-07-01", "2025-10-01", "2025-10-01", "2025-11-01"]
+    - ["2025-07-01", "2025-11-01", "2025-11-01", "2025-12-01"]
+    - ["2025-07-01", "2025-12-01", "2025-12-01", "2026-01-01"]
     - ["2025-07-01", "2026-01-01", "2026-01-01", "2026-02-01"]
     - ["2025-07-01", "2026-02-01", "2026-02-01", "2026-03-01"]
     - ["2025-07-01", "2026-03-01", "2026-03-01", "2026-04-01"]
@@ -51,6 +54,11 @@ split:
     - ["2025-07-01", "2026-08-01", "2026-08-01", "2026-09-01"]
     - ["2025-07-01", "2026-09-01", "2026-09-01", "2026-10-01"]
     - ["2025-07-01", "2026-10-01", "2026-10-01", "2026-11-01"]
+    - ["2025-07-01", "2026-11-01", "2026-11-01", "2026-12-01"]
+
+# Bybit's 50 levels do not reach 10/25 bps on BTC/ETH (DATA_REPORT 8b): those
+# bands are dropped for every venue so a missing value cannot reveal the venue.
+drop_feature_prefixes: [VWAP_, book_depth_10bps, book_depth_25bps]
 
 feature_groups: [trade, book]
 baseline_rules:              # each scored alone, plus "all fire together"

@@ -84,3 +84,132 @@ def combined_rule(train: pl.DataFrame, test: pl.DataFrame, rules, target: str = 
     for (c, d), cut in zip(rules, best):
         fire &= _fires(test[c].cast(pl.Float64).to_numpy(), cut, d)
     return fire.astype(float), [float(c) for c in best]
+
+
+# --------------------------------------------------------------------------
+# Score baselines (Step 6b). Each gives a SCORE per row (higher = warn more),
+# so PR-AUC can be compared with the models; the warning cut is chosen on
+# training rows only (max F1).
+# --------------------------------------------------------------------------
+
+def fit_cut(score: np.ndarray, y: np.ndarray, quantiles=None) -> float:
+    """Cut on ``score`` that maximises F1 on training rows (warn when score >= cut)."""
+    s, y = np.asarray(score, float), np.asarray(y, float)
+    ok = np.isfinite(s) & np.isfinite(y)
+    s, y = s[ok], y[ok].astype(int)
+    if len(s) == 0 or y.sum() == 0:
+        return float("inf")
+    if quantiles is None:
+        quantiles = np.concatenate([np.linspace(0.5, 0.99, 50), np.linspace(0.991, 0.9995, 10)])
+    cuts = np.unique(np.quantile(s, quantiles))
+    order = np.argsort(s, kind="stable")
+    s_sorted, pos_sorted = s[order], y[order]
+    pos_above = np.concatenate([np.cumsum(pos_sorted[::-1])[::-1], [0]])   # positives at index >= i
+    first = np.searchsorted(s_sorted, cuts, side="left")                  # rows with s >= cut
+    tp = pos_above[first]
+    flagged = len(s) - first
+    f1 = 2 * tp / np.maximum(flagged + y.sum(), 1)
+    return float(cuts[int(np.argmax(f1))])
+
+
+def rule_score(df: pl.DataFrame, col: str, direction: str) -> np.ndarray:
+    """The column itself, signed so that higher = more alarming. NaN stays NaN."""
+    x = df[col].cast(pl.Float64).fill_null(np.nan).to_numpy()
+    return x if direction == "above" else -x
+
+
+def _pct(train_x: np.ndarray, x: np.ndarray) -> np.ndarray:
+    """Percentile of x within the training distribution (0..1); NaN stays NaN."""
+    ref = np.sort(train_x[np.isfinite(train_x)])
+    out = np.searchsorted(ref, x, side="right") / max(len(ref), 1)
+    return np.where(np.isfinite(x), out, np.nan)
+
+
+def combined_score(train: pl.DataFrame, test: pl.DataFrame, rules) -> tuple[np.ndarray, np.ndarray]:
+    """"All rules fire": the score is the LOWEST training-percentile of the signed
+    rule scores, so it is high only when every rule is high."""
+    tr_p, te_p = [], []
+    for col, d in rules:
+        a, b = rule_score(train, col, d), rule_score(test, col, d)
+        tr_p.append(_pct(a, a))
+        te_p.append(_pct(a, b))
+    return np.min(np.vstack(tr_p), 0), np.min(np.vstack(te_p), 0)
+
+
+def clock_score(train: pl.DataFrame, test: pl.DataFrame, target: str = "target",
+                bin_minutes: int = 5, prior: float = 200.0) -> tuple[np.ndarray, np.ndarray]:
+    """How often a stress onset followed this New York clock time in TRAINING
+    data: rate per (5-minute bin of the day, day type Mon-Thu / Fri / Sat / Sun),
+    shrunk towards the overall rate (``prior`` pseudo-rows)."""
+    from maic.calendar import ny_clock
+
+    def cells(df):
+        m, wd = ny_clock(df["time"])
+        day = np.minimum(np.maximum(wd - 3, 0), 3)      # Mon-Thu 0, Fri 1, Sat 2, Sun 3
+        return (m // bin_minutes) * 4 + day
+
+    y = train[target].cast(pl.Float64).to_numpy()
+    c_tr = cells(train)
+    ok = np.isfinite(y)
+    n_cells = (1440 // bin_minutes) * 4
+    pos = np.bincount(c_tr[ok], weights=y[ok], minlength=n_cells)
+    cnt = np.bincount(c_tr[ok], minlength=n_cells)
+    base = y[ok].mean() if ok.any() else 0.0
+    rate = (pos + prior * base) / (cnt + prior)
+    return rate[c_tr], rate[cells(test)]
+
+
+def recent_events_score(df: pl.DataFrame, events: pl.DataFrame, window_minutes: float,
+                        confirm_minutes: float, scope: str = "same") -> np.ndarray:
+    """Number of stress events CONFIRMED in (t - window, t]: on the same series
+    (``scope="same"``) or on any other series (``"other"``). An event is only
+    known ``confirm_minutes`` after it starts (the minimum duration)."""
+    if events is None or events.height == 0:
+        return np.zeros(df.height)
+    conf = events.with_columns((pl.col("start") + timedelta(minutes=confirm_minutes)).alias("c"))
+    all_c = np.sort(conf["c"].dt.replace_time_zone(None).to_numpy())
+    w = np.timedelta64(int(window_minutes * 60), "s")
+    out = np.zeros(df.height)
+    idx = np.arange(df.height)
+    for asset in df["asset"].unique().to_list():
+        rows = idx[(df["asset"] == asset).to_numpy()]
+        t = df["time"].dt.replace_time_zone(None).to_numpy()[rows]
+        own = np.sort(conf.filter(pl.col("asset") == asset)["c"].dt.replace_time_zone(None).to_numpy())
+        n_own = np.searchsorted(own, t, "right") - np.searchsorted(own, t - w, "right")
+        if scope == "same":
+            out[rows] = n_own
+        else:
+            n_all = np.searchsorted(all_c, t, "right") - np.searchsorted(all_c, t - w, "right")
+            out[rows] = n_all - n_own
+    return out
+
+
+def hmm_score(train: pl.DataFrame, test: pl.DataFrame, features=None, recent_days: float = 60,
+              n_seeds: int = 3, n_iter: int = 50) -> tuple[pl.DataFrame, np.ndarray, np.ndarray]:
+    """v1's HMM done causally: per series, fit on the last ``recent_days`` of
+    training data, then forward-filter (no look-ahead). Score = P(stress state).
+    Returns (training rows used, their scores, test scores)."""
+    from maic.labels.hmm import HMM_FEATURES_V1, decode, fit_hmm
+
+    features = list(features or HMM_FEATURES_V1)
+    tr_parts, s_tr, s_te = [], [], np.full(test.height, np.nan)
+    te_idx = np.arange(test.height)
+    for asset in test["asset"].unique(maintain_order=True).to_list():
+        a_tr = train.filter(pl.col("asset") == asset).sort("time")
+        if a_tr.height == 0:
+            continue
+        a_tr = a_tr.filter(pl.col("time") >= a_tr["time"].max() - timedelta(days=recent_days))
+        if a_tr.drop_nulls(features).height < 1000:
+            continue
+        fitted = fit_hmm(a_tr, features, n_seeds=n_seeds, n_iter=n_iter)
+        tr_parts.append(a_tr)
+        s_tr.append(decode(fitted, a_tr, "filter")["p_stress"].fill_null(np.nan).to_numpy())
+        mask = (test["asset"] == asset).to_numpy()
+        a_te = test.filter(pl.col("asset") == asset)
+        order = np.argsort(a_te["time"].to_numpy(), kind="stable")
+        dec = decode(fitted, a_te[order], "filter")["p_stress"].fill_null(np.nan).to_numpy()
+        back = np.empty_like(dec)
+        back[order] = dec
+        s_te[te_idx[mask]] = back
+    tr = pl.concat(tr_parts) if tr_parts else train.head(0)
+    return tr, (np.concatenate(s_tr) if s_tr else np.zeros(0)), s_te

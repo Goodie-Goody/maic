@@ -21,7 +21,9 @@ import polars as pl
 import yaml
 
 from maic import io
-from maic.baselines import base_rate, combined_rule, threshold_rule
+from maic.baselines import (base_rate, clock_score, combined_rule, combined_score, fit_cut,
+                            hmm_score, recent_events_score, rule_score, threshold_rule)
+from maic.calendar import DEFAULT_WINDOWS, horizon_touches_windows, scheduled_events
 from maic.config import ExperimentConfig, load_config
 from maic.evaluate.metrics import classification_metrics, event_metrics
 from maic.features.build import model_feature_columns
@@ -38,10 +40,31 @@ def fix_known_feature_issues(f: pl.DataFrame) -> pl.DataFrame:
     return f.with_columns([pl.col(c).clip(0.0, 1.0) for c in hhi]) if hhi else f
 
 
-def load_dataset(cfg: ExperimentConfig) -> pl.DataFrame:
+def _locked(cfg: ExperimentConfig, asset: str) -> bool:
+    return not cfg.unlock_holdout and asset.split(".")[0] in set(cfg.holdout_venues or [])
+
+
+def _read_table(root: str, kind: str, asset: str, columns: list[str] | None) -> pl.DataFrame:
+    if columns is None:
+        return io.read_asset_table(root, kind, asset)
+    files = io.list_parquet(io.join(root, kind, asset))
+    if not files:
+        raise FileNotFoundError(f"no {kind} files for {asset} under {root}")
+    return pl.concat([io.read_parquet(f, columns=columns, only_existing=True) for f in files],
+                     how="diagonal_relaxed").sort("time")
+
+
+def load_dataset(cfg: ExperimentConfig, columns: list[str] | None = None) -> pl.DataFrame:
+    """Features joined with labels. Locked venues are not even read. With
+    ``columns``, only those feature columns (plus ids) are read."""
     frames = []
+    cols = None if columns is None else sorted({"time", "asset", "venue", "symbol", *columns})
     for asset in cfg.assets:
-        f = fix_known_feature_issues(io.read_asset_table(cfg.data_root, cfg.features_dir, asset))
+        if _locked(cfg, asset):
+            continue
+        f = fix_known_feature_issues(_read_table(cfg.data_root, cfg.features_dir, asset, cols))
+        if "venue" not in f.columns:
+            f = f.with_columns(pl.lit(asset.split(".")[0]).alias("venue"))
         lab = io.read_asset_table(cfg.data_root, cfg.labels_dir, asset)
         lab = lab.select(["time", "asset"] + [c for c in lab.columns if c in LABEL_SIDE_COLUMNS])
         frames.append(f.join(lab, on=["asset", "time"], how="inner"))
@@ -88,14 +111,89 @@ def feature_columns(cfg: ExperimentConfig, df: pl.DataFrame) -> list[str]:
     return keep
 
 
+BASELINE_COLUMNS = ["RV_300s", "book_depth_2bps_min"]
+
+
+def needed_columns(cfg: ExperimentConfig) -> list[str] | None:
+    """Feature columns to read. None = all (a model needs them)."""
+    if cfg.model.name != "none":
+        return None
+    from maic.labels.hmm import HMM_FEATURES_V1
+    cols = {c for c, _ in cfg.baseline_rules} | {cfg.events.measure} | set(BASELINE_COLUMNS)
+    if "hmm" in cfg.baselines:
+        cols |= set(HMM_FEATURES_V1)
+    return sorted(cols)
+
+
+def score_baselines(cfg: ExperimentConfig, train: pl.DataFrame, test: pl.DataFrame,
+                    events: pl.DataFrame | None) -> dict:
+    """name -> (training targets used for the cut, training scores, test scores)."""
+    y = cfg.label_column
+    ytr = train[y].cast(pl.Float64).to_numpy()
+    out = {}
+    for name in cfg.baselines:
+        if name == "base_rate":
+            out[name] = (ytr, base_rate(ytr, train.height), base_rate(ytr, test.height))
+        elif name == "clock":
+            a, b = clock_score(train, test, y)
+            out[name] = (ytr, a, b)
+        elif name.startswith("rule:"):                       # rule:COLUMN:above|below
+            _, col, d = name.split(":")
+            out[name] = (ytr, rule_score(train, col, d), rule_score(test, col, d))
+        elif name == "depth_vs_threshold":                   # depth / its own stress threshold
+            r = lambda df: -(df[cfg.events.measure] / df["threshold"]).cast(pl.Float64)  # noqa: E731
+            out[name] = (ytr, r(train).fill_null(np.nan).to_numpy(), r(test).fill_null(np.nan).to_numpy())
+        elif name == "combined":
+            a, b = combined_score(train, test, cfg.baseline_rules)
+            out[name] = (ytr, a, b)
+        elif name in ("recent_same", "recent_other"):
+            scope = name.split("_")[1]
+            w = 360 if scope == "same" else 15
+            conf = cfg.events.min_duration_minutes
+            out[name] = (ytr, recent_events_score(train, events, w, conf, scope),
+                         recent_events_score(test, events, w, conf, scope))
+        elif name == "hmm":
+            tr_used, a, b = hmm_score(train, test)
+            out[name] = (tr_used[y].cast(pl.Float64).to_numpy() if tr_used.height else np.zeros(0), a, b)
+        else:
+            raise ValueError(f"unknown baseline {name!r}")
+    return out
+
+
+def _score_report(cfg, name, test, yte, score, cut, unsched, ev_all, ev_un) -> dict:
+    pred = test.select("time", "asset").with_columns(pl.Series("prob", score).fill_nan(None))
+    pred = pred.drop_nulls("prob")
+    r = {"cut": cut,
+         "all": classification_metrics(yte, score, cut),
+         "unscheduled": classification_metrics(yte[unsched], score[unsched], cut)}
+    if ev_all is not None and pred.height:
+        bs = cfg.features.bar_seconds
+        r["events_all"] = event_metrics(pred, ev_all, cfg.events.horizon_minutes, cut,
+                                        cfg.warning_min_minutes, bs)
+        keep = test.select("time", "asset").with_columns(pl.Series("_u", unsched))
+        pu = pred.join(keep, on=["time", "asset"]).filter(pl.col("_u")).drop("_u")
+        if pu.height:
+            r["events_unscheduled"] = event_metrics(pu, ev_un, cfg.events.horizon_minutes, cut,
+                                                    cfg.warning_min_minutes, bs)
+    return r
+
+
 def run_experiment(cfg: ExperimentConfig | str | Path, df: pl.DataFrame | None = None) -> dict:
     if not isinstance(cfg, ExperimentConfig):
         cfg = load_config(cfg)
-    df = apply_lock_box(cfg, df if df is not None else load_dataset(cfg))
+    df = apply_lock_box(cfg, df if df is not None else load_dataset(cfg, needed_columns(cfg)))
     events = load_events(cfg)
-    if events is not None and "venue" in df.columns:
+    if events is not None:
         events = events.filter(pl.col("asset").is_in(df["asset"].unique().to_list()))
-    cols = feature_columns(cfg, df)
+    clean = events
+    if events is not None and "start_censored" in events.columns:
+        clean = events.filter(~pl.col("start_censored"))
+    windows = cfg.scheduled_windows or DEFAULT_WINDOWS
+    clean_un = None
+    if clean is not None:
+        clean_un = clean.filter(pl.Series(~scheduled_events(clean, windows)))
+    has_model = cfg.model.name != "none"
+    cols = feature_columns(cfg, df) if has_model else []
     out_dir = io.join(cfg.results_dir, cfg.name)
     folds = make_folds(cfg.split.folds, cfg.events.horizon_minutes, cfg.split.embargo_minutes)
     if not folds:
@@ -103,43 +201,62 @@ def run_experiment(cfg: ExperimentConfig | str | Path, df: pl.DataFrame | None =
 
     results = {"name": cfg.name, "features": cols, "folds": [],
                "venues": sorted(df["venue"].unique().to_list()) if "venue" in df.columns else None,
-               "holdout_unlocked": cfg.unlock_holdout}
+               "holdout_unlocked": cfg.unlock_holdout, "scheduled_windows": windows}
     for fold in folds:
         train, test = split(df, fold)
         train = train.drop_nulls([cfg.label_column])
         test = test.drop_nulls([cfg.label_column])
-        if train.is_empty() or test.is_empty():
+        if train.is_empty() or test.is_empty() or train[cfg.label_column].sum() == 0:
             results["folds"].append({"fold": fold.number, "skipped": "empty train or test"})
             continue
-        Xtr, ytr = train.select(cols).to_numpy(), train[cfg.label_column].to_numpy()
-        Xte, yte = test.select(cols).to_numpy(), test[cfg.label_column].to_numpy()
-        pos = max(ytr.sum(), 1)
-        model = make_model(cfg.model.name, cfg.model.params, cfg.model.seed,
-                           pos_weight=float((len(ytr) - pos) / pos))
-        if cfg.model.name == "logreg":  # sklearn cannot take NaN
-            Xtr, Xte = np.nan_to_num(Xtr), np.nan_to_num(Xte)
-        model.fit(Xtr, ytr)
-        prob = model.predict_proba(Xte)[:, 1]
-        pred = prediction_table(test, yte, prob, cfg.model.name, fold.number)
-        io.write_parquet(pred, io.join(out_dir, f"fold_{fold.number}", "predictions.parquet"))
-
+        ytr = train[cfg.label_column].to_numpy()
+        yte = test[cfg.label_column].to_numpy()
+        unsched = ~horizon_touches_windows(test["time"], cfg.events.horizon_minutes, windows)
         fr = {"fold": fold.number, "train_rows": int(len(ytr)), "test_rows": int(len(yte)),
-              "train_cut": fold.train_cut.isoformat(),
-              "model": classification_metrics(yte, prob, cfg.warning_threshold),
-              "base_rate": classification_metrics(yte, base_rate(ytr, len(yte)), cfg.warning_threshold)}
-        if cfg.events.measure in df.columns:
-            p, cut = threshold_rule(train, test, cfg.events.measure, cfg.label_column, cfg.events.direction)
-            fr["threshold_rule"] = classification_metrics(yte, p, 0.5) | {"cut": cut}
-        for col, direction in cfg.baseline_rules:
-            p, cut = threshold_rule(train, test, col, cfg.label_column, direction)
-            fr[f"rule:{col}:{direction}"] = classification_metrics(yte, p, 0.5) | {"cut": cut}
-        if len(cfg.baseline_rules) >= 2:
-            p, cuts = combined_rule(train, test, cfg.baseline_rules, cfg.label_column)
-            fr["rule:combined"] = classification_metrics(yte, p, 0.5) | {"cuts": cuts}
-        if events is not None:
-            fr["events"] = event_metrics(pred, events, cfg.events.horizon_minutes,
-                                         cfg.warning_threshold, cfg.warning_min_minutes,
-                                         cfg.features.bar_seconds)
+              "test_rows_unscheduled": int(unsched.sum()),
+              "train_cut": fold.train_cut.isoformat(), "test_start": fold.test_start.isoformat(),
+              "scores": {}}
+        table = test.select("time", "asset").with_columns(
+            pl.Series("y_true", yte).cast(pl.Int8), pl.Series("unscheduled", unsched),
+            pl.lit(fold.number).alias("fold"))
+
+        if has_model:
+            Xtr, Xte = train.select(cols).to_numpy(), test.select(cols).to_numpy()
+            pos = max(ytr.sum(), 1)
+            model = make_model(cfg.model.name, cfg.model.params, cfg.model.seed,
+                               pos_weight=float((len(ytr) - pos) / pos))
+            if cfg.model.name == "logreg":  # sklearn cannot take NaN
+                Xtr, Xte = np.nan_to_num(Xtr), np.nan_to_num(Xte)
+            model.fit(Xtr, ytr)
+            prob = model.predict_proba(Xte)[:, 1]
+            pred = prediction_table(test, yte, prob, cfg.model.name, fold.number)
+            io.write_parquet(pred, io.join(out_dir, f"fold_{fold.number}", "predictions.parquet"))
+            fr["model"] = classification_metrics(yte, prob, cfg.warning_threshold)
+            fr["base_rate"] = classification_metrics(yte, base_rate(ytr, len(yte)), cfg.warning_threshold)
+            fr["scores"]["model"] = _score_report(cfg, "model", test, yte.astype(float), prob,
+                                                  cfg.warning_threshold, unsched, clean, clean_un)
+            table = table.with_columns(pl.Series("model", prob))
+            if cfg.events.measure in df.columns:
+                p, cut = threshold_rule(train, test, cfg.events.measure, cfg.label_column,
+                                        cfg.events.direction)
+                fr["threshold_rule"] = classification_metrics(yte, p, 0.5) | {"cut": cut}
+            for col, direction in cfg.baseline_rules:
+                p, cut = threshold_rule(train, test, col, cfg.label_column, direction)
+                fr[f"rule:{col}:{direction}"] = classification_metrics(yte, p, 0.5) | {"cut": cut}
+            if len(cfg.baseline_rules) >= 2:
+                p, cuts = combined_rule(train, test, cfg.baseline_rules, cfg.label_column)
+                fr["rule:combined"] = classification_metrics(yte, p, 0.5) | {"cuts": cuts}
+            if clean is not None:
+                fr["events"] = event_metrics(pred, clean, cfg.events.horizon_minutes,
+                                             cfg.warning_threshold, cfg.warning_min_minutes,
+                                             cfg.features.bar_seconds)
+
+        for name, (y_cut, s_tr, s_te) in score_baselines(cfg, train, test, clean).items():
+            cut = fit_cut(s_tr, y_cut) if name != "base_rate" else float("inf")
+            fr["scores"][name] = _score_report(cfg, name, test, yte.astype(float), s_te, cut,
+                                               unsched, clean, clean_un)
+            table = table.with_columns(pl.Series(name, s_te))
+        io.write_parquet(table, io.join(out_dir, f"fold_{fold.number}", "scores.parquet"))
         results["folds"].append(fr)
 
     if not io._is_gcs(out_dir):

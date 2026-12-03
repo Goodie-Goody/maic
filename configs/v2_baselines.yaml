@@ -1,0 +1,15 @@
+# Step 6b: the baselines every model must beat. No model is trained.
+extends: v2_base.yaml
+name: v2_baselines
+model:
+  name: none
+baselines:
+  - base_rate             # constant: the share of minutes with an onset ahead
+  - clock                 # New York time of day + day type, learned on training months
+  - rule:RV_300s:above    # trade rule: volatility high
+  - rule:book_depth_2bps_min:below   # book rule: depth already low
+  - depth_vs_threshold    # depth relative to its own stress line
+  - combined              # volatility high AND depth low
+  - recent_same           # stress events on this series in the last 6 h
+  - recent_other          # stress events on any other series in the last 15 min
+  - hmm                   # v1 HMM, fitted on the last 60 training days, forward filter only
