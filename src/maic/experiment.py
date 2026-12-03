@@ -30,7 +30,7 @@ from maic.features.build import model_feature_columns
 from maic.models import make_model, prediction_table
 from maic.splits import make_folds, split
 
-LABEL_SIDE_COLUMNS = {"threshold", "in_event", "target", "regime", "p_stress", "fold"}
+LABEL_SIDE_COLUMNS = {"measure", "threshold", "in_event", "target", "regime", "p_stress", "fold"}
 
 
 def fix_known_feature_issues(f: pl.DataFrame) -> pl.DataFrame:
@@ -88,7 +88,7 @@ def apply_lock_box(cfg: ExperimentConfig, df: pl.DataFrame) -> pl.DataFrame:
 def load_events(cfg: ExperimentConfig) -> pl.DataFrame | None:
     frames = []
     for asset in cfg.assets:
-        p = io.join(cfg.data_root, "events", f"{asset}.parquet")
+        p = io.join(cfg.data_root, cfg.events_dir, f"{asset}.parquet")
         if io.exists(p):
             frames.append(io.read_parquet(p))
     return pl.concat(frames) if frames else None
@@ -141,7 +141,8 @@ def score_baselines(cfg: ExperimentConfig, train: pl.DataFrame, test: pl.DataFra
             _, col, d = name.split(":")
             out[name] = (ytr, rule_score(train, col, d), rule_score(test, col, d))
         elif name == "depth_vs_threshold":                   # depth / its own stress threshold
-            r = lambda df: -(df[cfg.events.measure] / df["threshold"]).cast(pl.Float64)  # noqa: E731
+            col = "measure" if "measure" in train.columns else cfg.events.measure   # same scale as threshold
+            r = lambda df: -(df[col] / df["threshold"]).cast(pl.Float64)  # noqa: E731
             out[name] = (ytr, r(train).fill_null(np.nan).to_numpy(), r(test).fill_null(np.nan).to_numpy())
         elif name == "combined":
             a, b = combined_score(train, test, cfg.baseline_rules)

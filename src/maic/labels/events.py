@@ -149,11 +149,43 @@ def _runs(flag: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return np.flatnonzero(d == 1), np.flatnonzero(d == -1)
 
 
+def clock_profile(times: pl.Series, values: np.ndarray, bar_seconds: int = 60, days: int = 28,
+                  min_days: int = 14) -> np.ndarray:
+    """Typical value at this New York clock time: the median of the same NY minute
+    on each of the previous ``days`` days (past only). ``times`` must be a
+    complete regular grid. NaN when fewer than ``min_days`` values exist."""
+    from maic.calendar import NY
+
+    t = times if times.dtype.time_zone else times.dt.replace_time_zone("UTC")
+    off = ((t.dt.convert_time_zone(NY).dt.replace_time_zone(None) - t.dt.replace_time_zone(None))
+           .dt.total_seconds().to_numpy() // bar_seconds).astype(np.int64)
+    n, per_day = len(values), 86400 // bar_seconds
+    i = np.arange(n)
+    stack = np.full((days, n), np.nan)
+    for k in range(1, days + 1):
+        j0 = i - k * per_day
+        okj = j0 >= 0
+        j = np.where(okj, j0 + off - off[np.clip(j0, 0, n - 1)], -1)   # same NY clock time
+        okj &= (j >= 0) & (j < i)
+        stack[k - 1, okj] = values[j[okj]]
+    cnt = np.isfinite(stack).sum(0)
+    with np.errstate(all="ignore"):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            prof = np.nanmedian(stack, axis=0)
+    prof[cnt < min_days] = np.nan
+    return prof
+
+
 def stress_labels(feats: pl.DataFrame, cfg: EventConfig, bar_seconds: int = 60,
                   usable_months: set[str] | None = None, min_valid_frac: float = 0.9,
                   min_history_bars: int = 3 * 1440, refresh_minutes: float = 60,
-                  asset: str | None = None) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """Labels for one series on a complete time grid. Returns (labels, events)."""
+                  asset: str | None = None, adjust: str | None = None) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Labels for one series on a complete time grid. Returns (labels, events).
+    ``adjust="clock"``: the measure is first divided by its usual level at this
+    New York clock time (``clock_profile``), so stress means "unusually low for
+    this time of day"."""
     asset = asset or (feats["asset"][0] if "asset" in feats.columns else "asset")
     f = feats.sort("time").unique("time", keep="last", maintain_order=True)
     grid = pl.DataFrame({"time": pl.datetime_range(f["time"].min(), f["time"].max(),
@@ -171,6 +203,13 @@ def stress_labels(feats: pl.DataFrame, cfg: EventConfig, bar_seconds: int = 60,
         # a bar labelled T covers (T - bar, T]: it belongs to the month of T - 1 µs
         ym = (g["time"] - timedelta(microseconds=1)).dt.strftime("%Y-%m").to_numpy()
         ok &= np.isin(ym, list(usable_months))
+    if adjust == "clock":
+        prof = clock_profile(g["time"], np.where(ok, m, np.nan), bar_seconds)
+        with np.errstate(all="ignore"):
+            m = m / prof
+        ok &= np.isfinite(m)
+    elif adjust is not None:
+        raise ValueError(f"unknown adjust {adjust!r}")
     times = g["time"].dt.replace_time_zone(None).to_numpy()
     thr = causal_threshold(times, np.where(ok, m, np.nan), cfg.quantile, cfg.lookback_minutes,
                            refresh_minutes, min_history_bars)
@@ -220,6 +259,7 @@ def stress_labels(feats: pl.DataFrame, cfg: EventConfig, bar_seconds: int = 60,
 
     labels = g.select("time").with_columns(
         pl.lit(asset).alias("asset"),
+        pl.Series("measure", m),
         pl.Series("threshold", thr),
         pl.Series("known", known),
         pl.Series("past_threshold", past),

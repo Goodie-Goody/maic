@@ -143,3 +143,52 @@ def test_report_runs_and_finds_overlap():
     assert same.height == 2 and same["other_venue"].all() and not ov["other_coin"].any()
     s = series_summary(m, ov)
     assert s.height == 2 and (s["clean_events"] >= 1).all()
+
+
+def test_clock_profile_uses_same_new_york_time_across_dst():
+    from maic.labels.events import clock_profile
+    # 40 days spanning the US DST end (2 Nov 2025): value = New York hour of day
+    t0 = datetime(2025, 10, 15, tzinfo=timezone.utc)
+    times = pl.Series("time", pl.datetime_range(t0, t0 + timedelta(days=40), "1m", eager=True, time_unit="us"))
+    ny_hour = times.dt.convert_time_zone("America/New_York").dt.hour().to_numpy().astype(float)
+    prof = clock_profile(times, ny_hour, 60, days=28, min_days=14)
+    late = np.isfinite(prof)
+    assert late.sum() > 20 * 1440
+    # the profile follows New York clock time, also after the change (+-1 h only in the change hour)
+    assert np.mean(prof[late] == ny_hour[late]) > 0.99
+    assert np.isnan(prof[: 14 * 1440 - 1]).all()                    # past only, needs 14 days
+
+
+def test_clock_adjusted_target_ignores_a_daily_dip():
+    n = 30 * 1440
+    t0 = datetime(2025, 7, 1, tzinfo=timezone.utc)
+    rng = np.random.default_rng(3)
+    d = 100 + rng.uniform(0, 10, n)
+    minute = np.arange(n) % 1440
+    d[(minute >= 600) & (minute < 605)] = 5.0                        # the same dip every day
+    d[25 * 1440 + 300: 25 * 1440 + 305] = 5.0                        # one dip at an unusual time
+    df = pl.DataFrame({"time": [t0 + timedelta(minutes=i + 1) for i in range(n)],
+                       "book_depth_2bps_min": d, "qc_book_valid_frac": np.ones(n)}
+                      ).with_columns(pl.col("time").dt.cast_time_unit("us"))
+    cfg = EventConfig(measure="book_depth_2bps_min", direction="below", quantile=0.01,
+                      lookback_minutes=7 * 1440, min_duration_minutes=2, cooldown_minutes=60, horizon_minutes=30)
+    _, raw = stress_labels(df, cfg, 60, min_history_bars=1440, asset="x")
+    _, adj = stress_labels(df, cfg, 60, min_history_bars=1440, asset="x", adjust="clock")
+    late = lambda e: e.filter(pl.col("start") > t0 + timedelta(days=20))  # noqa: E731
+    assert late(raw).height >= 5                                     # raw: every daily dip is "stress"
+    starts = late(adj)["start"].to_list()
+    assert len(starts) == 1 and starts[0] == t0 + timedelta(minutes=25 * 1440 + 301)
+
+
+def test_side_bars_from_photos():
+    from maic.features.book import photos_to_side_bars
+    t0 = datetime(2025, 7, 1, tzinfo=timezone.utc)
+    ph = pl.DataFrame({"time": [t0 + timedelta(seconds=s) for s in range(1, 121)],
+                       "valid": [True] * 120, "bid_2": np.arange(120.0), "ask_2": np.full(120, 7.0)}
+                      ).with_columns(pl.col("time").dt.cast_time_unit("us"))
+    ph = ph.with_columns(pl.when(pl.int_range(pl.len()) == 0).then(False).otherwise(pl.col("valid")).alias("valid"))
+    b = photos_to_side_bars(ph, 60)
+    assert b["time"].to_list() == [t0 + timedelta(minutes=1), t0 + timedelta(minutes=2)]
+    assert b["bid_depth_2bps_min"].to_list() == [1.0, 60.0]          # invalid first second ignored
+    assert b["ask_depth_2bps_min"].to_list() == [7.0, 7.0]
+    assert abs(b["qc_book_valid_frac"][0] - 59 / 60) < 1e-12

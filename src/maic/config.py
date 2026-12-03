@@ -75,6 +75,7 @@ class ExperimentConfig:
     data_root: str = "data"              # local folder or gs://bucket/prefix
     features_dir: str = "features"
     labels_dir: str = "labels"
+    events_dir: str = "events"
     results_dir: str = "results"
     label_column: str = "target"         # column in the labels table to predict
     feature_columns: list[str] | None = None   # None = all numeric features except banned ones
@@ -97,6 +98,9 @@ class ExperimentConfig:
     # New York clock windows where stress is scheduled (maic/calendar.py);
     # results are also reported on rows whose horizon avoids them.
     scheduled_windows: list[list[str]] | None = None
+    # Robustness targets: name -> changes to `events` (+ optional source: side_bars,
+    # adjust: clock). Each is written to labels_{name}/ and events_{name}/.
+    label_variants: dict[str, dict] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return asdict(self)

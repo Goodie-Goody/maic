@@ -38,6 +38,14 @@ events:                      # depth collapse: depth within 2 bps < past-only 1s
   cooldown_minutes: 60
   horizon_minutes: 30
 
+label_variants:              # robustness targets, fixed 3 Dec 2026 before any model result
+  severe_duration: {min_duration_minutes: 5}     # not a blip: lasts >= 5 min
+  severe_depth: {quantile: 0.005}                # deeper: below the past-week 0.5% line
+  bid_side:                                      # buyers vanish (sell-side stress)
+    measure: bid_depth_2bps_min
+    source: side_bars
+  clock_adjusted: {adjust: clock}                # unusually low for this New York clock time
+
 split:
   embargo_minutes: 60
   folds:                     # expanding window, one test month per fold (Oct 2025 -> Nov 2026)

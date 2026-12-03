@@ -296,3 +296,17 @@ def photos_to_bars(photos: pl.DataFrame, bar_seconds: int = 60, depth_bps=DEPTH_
 
 def book_feature_columns(df: pl.DataFrame) -> list[str]:
     return [c for c in df.columns if c.startswith("book_")]
+
+
+def photos_to_side_bars(photos: pl.DataFrame, bar_seconds: int = 60, k: int = 2) -> pl.DataFrame:
+    """Per-side depth within ``k`` bps, lowest valid second of each bar (bar END time),
+    plus the valid share: the inputs for the bid-side stress target."""
+    ok = pl.col("valid")
+    aggs = [pl.col("valid").cast(pl.Float64).mean().alias("qc_book_valid_frac")]
+    for side in ("bid", "ask"):
+        d = pl.when(ok).then(pl.col(f"{side}_{k}").fill_nan(None))
+        aggs.append(d.min().alias(f"{side}_depth_{k}bps_min"))
+    shifted = photos.with_columns((pl.col("time") - timedelta(microseconds=1)).alias("_t"))
+    bars = shifted.sort("_t").group_by_dynamic("_t", every=f"{bar_seconds}s", closed="left",
+                                               label="left").agg(aggs)
+    return bars.with_columns((pl.col("_t") + timedelta(seconds=bar_seconds)).alias("time")).drop("_t")
