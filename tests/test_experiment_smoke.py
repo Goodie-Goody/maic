@@ -119,3 +119,42 @@ def test_hmm_baseline_survives_nan_and_inf():
                       ).with_columns(pl.col("time").dt.cast_time_unit("us"))
     _, s_tr, s_te = hmm_score(df.head(4000), df.tail(1000), n_seeds=1, n_iter=5)
     assert len(s_tr) == 4000 and np.isfinite(s_te).mean() > 0.5
+
+
+def test_full_report_runs(tmp_path, features):
+    """baselines run + one model run -> pipeline/05_report.py writes all three outputs."""
+    import subprocess
+    import sys
+
+    import yaml
+    ev_cfg = EventConfig(measure="RV_300s", direction="above", quantile=0.95, lookback_minutes=120,
+                         min_duration_minutes=2, cooldown_minutes=30, horizon_minutes=15)
+    root = str(tmp_path / "store")
+    for asset in features["asset"].unique().to_list():
+        f = features.filter(pl.col("asset") == asset)
+        io.write_asset_table(f, root, "features", asset)
+        labels, events = build_event_labels(f, ev_cfg, bar_seconds=10, refresh_minutes=10)
+        io.write_asset_table(labels, root, "labels", asset)
+        io.write_parquet(events.with_columns(pl.lit(False).alias("start_censored")),
+                         io.join(root, "events", f"{asset}.parquet"))
+    iso = lambda h: (T0 + timedelta(hours=h)).isoformat()  # noqa: E731
+    common = dict(assets=["BTCUSDT", "ETHUSDT", "SOLUSDT"], data_root=root, results_dir=str(tmp_path / "results"),
+                  events=ev_cfg, split=SplitConfig(folds=[(iso(0), iso(7), iso(7), iso(12))], embargo_minutes=15),
+                  scheduled_windows=[["daily", "03:00", "03:30"]])
+    run_experiment(ExperimentConfig(name="v2_baselines", model=ModelConfig(name="none"),
+                                    baselines=["clock", "rule:RV_300s:above"], **common))
+    run_experiment(ExperimentConfig(name="v2_xgboost_both", feature_groups=["trade", "book", "clock"],
+                                    model=ModelConfig(params={"n_estimators": 20, "max_depth": 2}),
+                                    validation_days=0, **common))
+    cfg_path = tmp_path / "cfg.yaml"
+    cfg_path.write_text(yaml.safe_dump(ExperimentConfig(name="x", **common).to_dict()))
+    script = Path(__file__).resolve().parents[1] / "pipeline" / "05_report.py"
+    r = subprocess.run([sys.executable, str(script), "--config", str(cfg_path), "--results", str(tmp_path / "results"),
+                        "--n-boot", "5", "--out", str(tmp_path / "rep")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-3000:]
+    sc = pl.read_csv(tmp_path / "rep" / "scores_by_series.csv")
+    pr = pl.read_csv(tmp_path / "rep" / "paired.csv")
+    assert {"v2_xgboost_both", "clock"} <= set(sc["scorer"]) and set(sc["subset"]) == {"all", "unscheduled"}
+    assert {"BTCUSDT", "all series"} <= set(sc["group"])
+    assert set(pr["baseline"]) == {"clock", "rule:RV_300s:above"} and "verdict" in pr.columns
+    assert (tmp_path / "rep" / "report.md").read_text().startswith("# Models vs baselines")
