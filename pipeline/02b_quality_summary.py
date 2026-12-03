@@ -1,0 +1,131 @@
+"""Quality summary after stage 2: checkpoints 1-2 (from the rebuild's report)
+and checkpoint 3 (the finished feature files). Read-only; ~5-10 minutes.
+
+    .venv/bin/python pipeline/02b_quality_summary.py --data-root gs://maic-v2-data/maic_v2
+
+Writes small text files to docs/quality/ (commit and push them so they are
+kept with the code and can be read without the bucket):
+
+  series_months.csv   one row per series x month: book valid, crossed,
+                      mid-vs-trade gap, gaps / heals / repairs, trade hours
+                      present, raw hours dropped, ...  (checkpoints 1-2)
+  usable.csv          per series x month: is the book usable? are trades?
+  feature_checks.csv  per series x month x feature: missing share, min,
+                      median, max, impossible values  (checkpoint 3)
+  flags.md            everything that looks wrong, in plain words
+"""
+
+import argparse
+import os
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+os.environ.setdefault("GCE_METADATA_MTLS_MODE", "none")
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "src"))
+
+import polars as pl  # noqa: E402
+
+from maic import io  # noqa: E402
+from maic.features.build import model_feature_columns  # noqa: E402
+
+BOOK_OK_VALID = 0.90        # usable book month: valid at least 90% of seconds ...
+BOOK_OK_CROSSED = 0.01      # ... and crossed less than 1%
+TRADES_OK_PRESENT = 0.95    # usable trade month: trade hour files present for 95% of bars
+NONNEG = ("volume", "quote_volume", "intensity_", "RV_", "ILLIQ_", "size_HHI_", "book_spread", "book_depth_",
+          "n_buy", "n_sell", "v_buy", "v_sell")
+JUMP = 5.0                  # flag a feature whose monthly median moves more than 5x (or 1/5x) month to month
+
+
+def feature_checks(path: str) -> pl.DataFrame:
+    df = io.read_parquet(path)
+    sid, ym = path.split("/")[-2], path.split("/")[-1].removesuffix(".parquet")
+    cols = model_feature_columns(df) + [c for c in df.columns if c.startswith("book_")]
+    cols = list(dict.fromkeys(c for c in cols if df.schema[c].is_numeric()))
+    rows = []
+    for c in cols:
+        s = df[c]
+        f = s.cast(pl.Float64)
+        finite = f.filter(f.is_finite())
+        neg = int((finite < 0).sum()) if c.startswith(NONNEG) else 0
+        rows.append({"sid": sid, "ym": ym, "feature": c, "bars": df.height,
+                     "missing_share": round((s.null_count() + int(f.is_nan().sum())) / max(df.height, 1), 4),
+                     "inf": int(f.is_infinite().sum()), "negative_impossible": neg,
+                     "min": finite.min(), "median": finite.median(), "max": finite.max()})
+    return pl.DataFrame(rows, infer_schema_length=None)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data-root", default="gs://maic-v2-data/maic_v2")
+    ap.add_argument("--out", default=str(REPO / "docs" / "quality"))
+    a = ap.parse_args()
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    # checkpoints 1-2
+    q = io.read_parquet(io.join(a.data_root, "quality", "features_quality.parquet")).sort("sid", "ym")
+    keep = [c for c in ["sid", "ym", "status", "bars", "book_from", "book_valid_frac_mean", "book_crossed_frac_mean",
+                        "mid_trade_gap_bps_median", "mid_trade_gap_bps_p99", "book_gaps", "book_heals",
+                        "book_repairs", "book_snapshots", "book_tob_snapshots_dropped", "book_hour_breaks",
+                        "depth2_coverage_mean", "depth2_null_share", "spread_bps_median", "reach_bps_median",
+                        "snapshot_age_min_median", "depth2_median_fresh_book", "depth2_median_book_over_1day",
+                        "trades_present_share", "trades_warm_share", "raw_hours_checked", "raw_hours_dropped",
+                        "raw_hours_with_bad_rows", "raw_backwards_share_max", "raw_dup_trade_ids", "seconds"]
+            if c in q.columns]
+    q.select(keep).write_csv(out / "series_months.csv")
+    usable = q.select(
+        "sid", "ym",
+        ((pl.col("book_valid_frac_mean").fill_null(0) >= BOOK_OK_VALID)
+         & (pl.col("book_crossed_frac_mean").fill_null(1) < BOOK_OK_CROSSED)).alias("book_usable"),
+        (pl.col("trades_present_share").fill_null(0) >= TRADES_OK_PRESENT).alias("trades_usable"),
+        "book_valid_frac_mean", "trades_present_share")
+    usable.write_csv(out / "usable.csv")
+
+    # checkpoint 3
+    paths = sorted(p for p in io.list_all(io.join(a.data_root, "features")) if p.endswith(".parquet"))
+    print(f"checking {len(paths)} feature files ...", flush=True)
+    with ThreadPoolExecutor(6) as pool:
+        fc = pl.concat(list(pool.map(feature_checks, paths)), how="diagonal_relaxed").sort("sid", "feature", "ym")
+    fc = fc.with_columns((pl.col("median") / pl.col("median").shift(1).over("sid", "feature")).alias("median_ratio_vs_prev"))
+    fc.write_csv(out / "feature_checks.csv")
+
+    # flags in plain words
+    lines = ["# Quality flags (auto-generated by pipeline/02b_quality_summary.py)", ""]
+    bad_status = q.filter(pl.col("status") != "ok")
+    lines += [f"- Months not ok: {bad_status.height}"] + \
+        [f"  - {r['sid']} {r['ym']}: {r['status']}" for r in bad_status.iter_rows(named=True)]
+    lines += ["", "## Book usability (valid >= 90% and crossed < 1%)", ""]
+    for sid, g in usable.group_by("sid", maintain_order=True):
+        ok = g.filter(pl.col("book_usable"))["ym"].to_list()
+        notok = g.filter(~pl.col("book_usable"))["ym"].to_list()
+        lines.append(f"- {sid[0]}: usable {len(ok)}/{g.height} months"
+                     + (f"; NOT usable: {', '.join(notok)}" if notok else ""))
+    lines += ["", "## Trades usability (hour files present for >= 95% of bars)", ""]
+    for sid, g in usable.group_by("sid", maintain_order=True):
+        notok = g.filter(~pl.col("trades_usable"))["ym"].to_list()
+        lines.append(f"- {sid[0]}: " + (f"below 95%: {', '.join(notok)}" if notok else "all months ok"))
+    imp = fc.filter((pl.col("negative_impossible") > 0) | (pl.col("inf") > 0))
+    lines += ["", f"## Impossible values: {imp.height} series-month-features", ""] + \
+        [f"- {r['sid']} {r['ym']} {r['feature']}: negative {r['negative_impossible']}, inf {r['inf']}"
+         for r in imp.head(40).iter_rows(named=True)]
+    hi_missing = fc.filter(~pl.col("feature").str.starts_with("book_") & (pl.col("missing_share") > 0.05))
+    lines += ["", f"## Trade features missing > 5% of bars: {hi_missing.height} series-month-features", ""] + \
+        [f"- {r['sid']} {r['ym']} {r['feature']}: {r['missing_share']:.1%}"
+         for r in hi_missing.sort("missing_share", descending=True).head(30).iter_rows(named=True)]
+    # only for size-like features (signed ones such as order-flow imbalance hover around 0)
+    jumps = fc.filter(pl.col("feature").str.starts_with(NONNEG[0]) | pl.any_horizontal(
+        [pl.col("feature").str.starts_with(p) for p in NONNEG])) \
+        .filter(pl.col("median_ratio_vs_prev").is_finite() & (pl.col("median_ratio_vs_prev") > 0)) \
+        .filter((pl.col("median_ratio_vs_prev") > JUMP) | (pl.col("median_ratio_vs_prev") < 1 / JUMP))
+    lines += ["", f"## Monthly median jumps > {JUMP:g}x: {jumps.height}", ""] + \
+        [f"- {r['sid']} {r['ym']} {r['feature']}: x{r['median_ratio_vs_prev']:.2f}"
+         for r in jumps.sort("median_ratio_vs_prev", descending=True).head(40).iter_rows(named=True)]
+    (out / "flags.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines[:60]))
+    print(f"\nwritten: {out}/series_months.csv, usable.csv, feature_checks.csv, flags.md")
+
+
+if __name__ == "__main__":
+    main()
