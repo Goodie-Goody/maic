@@ -35,7 +35,8 @@ from maic.config import load_config  # noqa: E402
 from maic.evaluate.compare import ap_with_ci, day_blocks, paired_difference  # noqa: E402
 from maic.evaluate.metrics import event_metrics  # noqa: E402
 
-MODELS = [f"v2_{m}_{g}" for m in ("logreg", "xgboost") for g in ("trade", "book", "both")]
+MODELS = [f"v2_{m}_{g}{it}" for it in ("", "_rel") for m in ("logreg", "xgboost")
+          for g in ("trade", "book", "both")]                 # runs that are missing are skipped
 KEY_BASELINES = ["clock", "depth_vs_threshold", "rule:RV_300s:above", "hmm"]
 KEYS = ["time", "asset", "fold"]
 
