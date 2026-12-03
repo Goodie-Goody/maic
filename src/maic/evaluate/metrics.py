@@ -99,3 +99,46 @@ def event_metrics(pred: pl.DataFrame, events: pl.DataFrame, horizon_minutes: flo
         "lead_iqr_min": (float(np.percentile(leads_a, 25)), float(np.percentile(leads_a, 75)))
         if len(leads_a) else (float("nan"), float("nan")),
     }
+
+
+def event_metrics_fast(pred: pl.DataFrame, events: pl.DataFrame, horizon_minutes: float,
+                       threshold: float, min_minutes: float = 0.0, bar_seconds: int | None = None) -> dict:
+    """Same result as ``event_metrics`` but matches warnings and events with
+    sorted arrays (searchsorted) instead of a filter per event / per warning,
+    so it runs in seconds on millions of rows and tens of thousands of warnings."""
+    bar_seconds = bar_seconds or infer_bar_seconds(pred)
+    h = np.timedelta64(int(horizon_minutes * 60 * 1e6), "us")
+    w = warnings_table(pred, threshold, min_minutes, bar_seconds)
+    span = pred.group_by("asset").agg(pl.col("time").min().alias("t0"), pl.col("time").max().alias("t1"))
+    hd = timedelta(minutes=horizon_minutes)
+    ev = events.join(span, on="asset").filter((pl.col("start") >= pl.col("t0") + hd)
+                                              & (pl.col("start") <= pl.col("t1")))
+    naive = lambda s: s.dt.replace_time_zone(None).dt.cast_time_unit("us").to_numpy()  # noqa: E731
+    leads, detected, true_alerts = [], 0, 0
+    for asset in set(ev["asset"].to_list()) | set(w["asset"].to_list()):
+        f = np.sort(naive(w.filter(pl.col("asset") == asset)["fire_time"]))
+        s = np.sort(naive(ev.filter(pl.col("asset") == asset)["start"]))
+        if len(s) and len(f):
+            i = np.searchsorted(f, s - h, "left")              # first fire >= start - h
+            ok = i < len(f)
+            ok[ok] &= f[i[ok]] < s[ok]
+            detected += int(ok.sum())
+            leads += list(((s[ok] - f[i[ok]]) / np.timedelta64(1, "s") / 60).astype(float))
+            j = np.searchsorted(s, f, "right")                 # first start > fire
+            okj = j < len(s)
+            okj[okj] &= s[j[okj]] <= f[okj] + h
+            true_alerts += int(okj.sum())
+    days = float(span.select(((pl.col("t1") - pl.col("t0")).dt.total_seconds() / 86400).sum()).item())
+    leads_a = np.array(leads)
+    return {
+        "n_events": int(ev.height), "events_detected": detected,
+        "event_recall": detected / ev.height if ev.height else float("nan"),
+        "n_warnings": int(w.height), "true_warnings": true_alerts,
+        "warning_precision": true_alerts / w.height if w.height else float("nan"),
+        "false_alarms_per_day": (w.height - true_alerts) / days if days else float("nan"),
+        "pct_time_in_warning": float((pred["prob"] >= threshold).mean() * 100),
+        "median_warning_hours": float(w["duration_s"].median() / 3600) if w.height else 0.0,
+        "lead_median_min": float(np.median(leads_a)) if len(leads_a) else float("nan"),
+        "lead_iqr_min": (float(np.percentile(leads_a, 25)), float(np.percentile(leads_a, 75)))
+        if len(leads_a) else (float("nan"), float("nan")),
+    }

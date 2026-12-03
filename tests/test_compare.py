@@ -35,3 +35,24 @@ def test_paired_difference_finds_the_better_score():
     assert r["diff"] > 0 and r["ci_low"] > 0 and r["share_a_better"] > 0.95
     ci = ap_with_ci(good, y, b, n_boot=50)
     assert ci["ci_low"] <= ci["pr_auc"] <= ci["ci_high"]
+
+
+def test_fast_event_metrics_equal_the_slow_ones():
+    from maic.evaluate.metrics import event_metrics, event_metrics_fast
+    rng = np.random.default_rng(5)
+    t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    rows = []
+    for a in ("x", "y"):
+        for i in range(3000):
+            if 1000 <= i < 1010 and a == "x":
+                continue                                          # a gap in the grid
+            rows.append((t0 + timedelta(minutes=i), a, float(rng.random())))
+    pred = pl.DataFrame(rows, schema=["time", "asset", "prob"], orient="row").with_columns(
+        pl.col("time").dt.cast_time_unit("us"))
+    starts = [(t0 + timedelta(minutes=int(m)), a) for a in ("x", "y") for m in rng.integers(0, 3000, 40)]
+    ev = pl.DataFrame(starts, schema=["start", "asset"], orient="row").with_columns(
+        pl.col("start").dt.cast_time_unit("us"))
+    for thr in (0.9, 0.97, 0.995):
+        a, b = event_metrics(pred, ev, 30, thr, 0.0, 60), event_metrics_fast(pred, ev, 30, thr, 0.0, 60)
+        for k in ("n_events", "events_detected", "n_warnings", "true_warnings", "lead_median_min"):
+            assert a[k] == b[k] or (np.isnan(a[k]) and np.isnan(b[k])), (thr, k, a[k], b[k])

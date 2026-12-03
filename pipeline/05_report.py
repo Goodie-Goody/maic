@@ -11,6 +11,10 @@ Outputs docs/results/report/
                           warning, lead) per scorer x group x subset
     paired.csv            each model minus each key baseline: PR-AUC difference
                           [95% CI], same rows and same resampled days
+    budget.csv            every scorer at the SAME alarm budget (1% / 2% / 5% of
+                          minutes in warning, cut set per test month): events
+                          caught (all and >= 5 min), warning precision, false
+                          alarms per series-day, lead
     report.md             the headline tables
 
 Example:
@@ -33,12 +37,16 @@ from maic import io  # noqa: E402
 from maic.calendar import DEFAULT_WINDOWS, scheduled_events  # noqa: E402
 from maic.config import load_config  # noqa: E402
 from maic.evaluate.compare import ap_with_ci, day_blocks, paired_difference  # noqa: E402
-from maic.evaluate.metrics import event_metrics  # noqa: E402
+from maic.evaluate.metrics import event_metrics_fast as event_metrics  # noqa: E402
+from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 
 MODELS = [f"v2_{m}_{g}{it}" for it in ("", "_rel") for m in ("logreg", "xgboost")
           for g in ("trade", "book", "both")]                 # runs that are missing are skipped
 KEY_BASELINES = ["clock", "depth_vs_threshold", "rule:RV_300s:above", "hmm"]
+PAIRED_BASELINES = ["depth_vs_threshold", "clock"]     # the two bars to beat (unscheduled / all rows)
 KEYS = ["time", "asset", "fold"]
+BUDGETS = [1.0, 2.0, 5.0]          # % of minutes in warning
+G: dict = {}                       # shared with the worker threads
 
 
 def load_run(rdir: Path, rename_model: str | None = None) -> tuple[pl.DataFrame, dict]:
@@ -73,13 +81,79 @@ def events_block(df, scorer, cuts, ev, ev_long, horizon) -> dict:
     return out
 
 
+def budget_warn(d: pl.DataFrame, scorer: str, pct: float) -> pl.Series:
+    """Warn on the top ``pct``% of minutes, cut set separately in each test month."""
+    x = d[scorer].cast(pl.Float64).fill_nan(None)
+    # exact budget: the top pct% of scored minutes in each month; ties broken at random
+    # (scores like the clock repeat the same value for many minutes)
+    r = d.select(
+        (pl.col(scorer).cast(pl.Float64).fill_nan(None).rank("random", descending=True, seed=0).over("fold")
+         <= (pl.col(scorer).cast(pl.Float64).fill_nan(None).count().over("fold") * pct / 100).ceil())
+        .fill_null(False).alias("w"))["w"]
+    return r.cast(pl.Float64)
+
+
+def evaluate_group(task):
+    subset, (gname, flt) = task
+    df, events, scorers, models = G["df"], G["events"], G["scorers"], G["models"]
+    cuts, H, n_boot = G["cuts"], G["H"], G["n_boot"]
+    d = df if subset == "all" else df.filter(pl.col("unscheduled"))
+    e = events if subset == "all" else events.filter(~pl.col("scheduled"))
+    if flt is not None:
+        d = d.filter(pl.col(flt[0]) == flt[1])
+        e = e.filter(pl.col("asset").str.split(".").list.get(0) == flt[1]) if flt[0] == "venue" \
+            else e.filter(pl.col("asset") == flt[1])
+    if d.height == 0:
+        return [], [], []
+    e = e.filter(pl.col("asset").is_in(d["asset"].unique().to_list()))
+    e_long = e.filter(pl.col("duration_s") >= 300)
+    y = d["y_true"].cast(pl.Float64).to_numpy()
+    blocks = day_blocks(d["time"])
+    base_rate = float(np.nanmean(y))
+    rows, paired, budget = [], [], []
+    for s in scorers:
+        x = d[s].cast(pl.Float64).fill_null(np.nan).to_numpy()
+        ci = ap_with_ci(x, y, blocks, n_boot)
+        ok = np.isfinite(x)
+        roc = roc_auc_score(y[ok], x[ok]) if ok.any() and len(np.unique(y[ok])) == 2 else np.nan
+        r = {"subset": subset, "group": gname, "scorer": s, "rows": d.height, "coverage": round(ok.mean(), 3),
+             "base_rate": round(base_rate, 5), "pr_auc": round(ci["pr_auc"], 4),
+             "pr_auc_ci_low": round(ci["ci_low"], 4), "pr_auc_ci_high": round(ci["ci_high"], 4),
+             "lift": round(ci["pr_auc"] / base_rate, 2) if base_rate else None, "roc_auc": round(float(roc), 4)}
+        r |= {k: (round(v, 3) if isinstance(v, float) else v) for k, v in
+              events_block(d, s, cuts, e, e_long, H).items()}
+        rows.append(r)
+        for pct in BUDGETS:
+            pred = d.select("time", "asset").with_columns(budget_warn(d, s, pct).alias("prob"))
+            m = event_metrics(pred, e, H, 0.5, 0.0, 60) if e.height else {}
+            ml = event_metrics(pred, e_long, H, 0.5, 0.0, 60) if e_long.height else {}
+            budget.append({"subset": subset, "group": gname, "scorer": s, "budget_pct": pct,
+                           "pct_time_in_warning": round(float(pred["prob"].mean() * 100), 2),
+                           "event_recall": round(m.get("event_recall", np.nan), 3),
+                           "long_event_recall": round(ml.get("event_recall", np.nan), 3),
+                           "warning_precision": round(m.get("warning_precision", np.nan), 3),
+                           "false_alarms_per_series_day": round(m.get("false_alarms_per_day", np.nan), 2),
+                           "lead_median_min": round(m.get("lead_median_min", np.nan), 1)})
+    for m_ in models:
+        for b in [b for b in PAIRED_BASELINES if b in d.columns]:
+            p = paired_difference(d[m_].cast(pl.Float64).fill_null(np.nan).to_numpy(),
+                                  d[b].cast(pl.Float64).fill_null(np.nan).to_numpy(), y, blocks, n_boot)
+            paired.append({"subset": subset, "group": gname, "model": m_, "baseline": b,
+                           "model_pr_auc": round(p["a"], 4), "baseline_pr_auc": round(p["b"], 4),
+                           "diff": round(p["diff"], 4), "ci_low": round(p["ci_low"], 4),
+                           "ci_high": round(p["ci_high"], 4), "share_model_better": round(p["share_a_better"], 3),
+                           "verdict": "better" if p["ci_low"] > 0 else ("worse" if p["ci_high"] < 0 else "unclear")})
+    return rows, paired, budget
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     ap.add_argument("--results", default=str(ROOT / "results"))
     ap.add_argument("--baselines", default="v2_baselines")
     ap.add_argument("--models", nargs="*", default=None)
-    ap.add_argument("--n-boot", type=int, default=200)
+    ap.add_argument("--n-boot", type=int, default=100)
+    ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--out", default=str(ROOT / "docs" / "results" / "report"))
     args = ap.parse_args()
     cfg = load_config(args.config)
@@ -108,49 +182,24 @@ def main():
 
     groups = [("all series", None)] + [(v, ("venue", v)) for v in sorted(df["venue"].unique())] \
         + [(a, ("asset", a)) for a in sorted(assets)]
-    rows, paired = [], []
-    for subset in ("all", "unscheduled"):
-        d0 = df if subset == "all" else df.filter(pl.col("unscheduled"))
-        e0 = events if subset == "all" else events.filter(~pl.col("scheduled"))
-        for gname, flt in groups:
-            d = d0 if flt is None else d0.filter(pl.col(flt[0]) == flt[1])
-            e = e0 if flt is None else e0.filter(pl.col("asset").str.split(".").list.get(0) == flt[1]) \
-                if flt[0] == "venue" else e0.filter(pl.col("asset") == flt[1])
-            if d.height == 0:
-                continue
-            y = d["y_true"].cast(pl.Float64).to_numpy()
-            blocks = day_blocks(d["time"])
-            base_rate = float(np.nanmean(y))
-            for s in scorers:
-                x = d[s].cast(pl.Float64).fill_null(np.nan).to_numpy()
-                ci = ap_with_ci(x, y, blocks, args.n_boot)
-                ok = np.isfinite(x)
-                roc = roc_auc_score(y[ok], x[ok]) if ok.any() and len(np.unique(y[ok])) == 2 else np.nan
-                r = {"subset": subset, "group": gname, "scorer": s, "rows": d.height, "coverage": round(ok.mean(), 3),
-                     "base_rate": round(base_rate, 5), "pr_auc": round(ci["pr_auc"], 4),
-                     "pr_auc_ci_low": round(ci["ci_low"], 4), "pr_auc_ci_high": round(ci["ci_high"], 4),
-                     "lift": round(ci["pr_auc"] / base_rate, 2) if base_rate else None, "roc_auc": round(float(roc), 4)}
-                ev_d = e.filter(pl.col("asset").is_in(d["asset"].unique().to_list()))
-                r |= {k: (round(v, 3) if isinstance(v, float) else v) for k, v in
-                      events_block(d, s, cuts, ev_d, ev_d.filter(pl.col("duration_s") >= 300), H).items()}
-                rows.append(r)
-            for m in models:
-                for b in [b for b in KEY_BASELINES if b in d.columns]:
-                    p = paired_difference(d[m].cast(pl.Float64).fill_null(np.nan).to_numpy(),
-                                          d[b].cast(pl.Float64).fill_null(np.nan).to_numpy(), y, blocks, args.n_boot)
-                    paired.append({"subset": subset, "group": gname, "model": m, "baseline": b,
-                                   "model_pr_auc": round(p["a"], 4), "baseline_pr_auc": round(p["b"], 4),
-                                   "diff": round(p["diff"], 4), "ci_low": round(p["ci_low"], 4),
-                                   "ci_high": round(p["ci_high"], 4), "share_model_better": round(p["share_a_better"], 3),
-                                   "verdict": "better" if p["ci_low"] > 0 else ("worse" if p["ci_high"] < 0 else "unclear")})
-            print(f"[ok] {subset} / {gname}", flush=True)
-
+    G.update(df=df, events=events, scorers=scorers, models=models, cuts=cuts, H=H, n_boot=args.n_boot)
+    tasks = [(subset, g) for subset in ("all", "unscheduled") for g in groups]
+    rows, paired, budget = [], [], []
+    with ThreadPoolExecutor(args.workers) as ex:      # threads: polars and numpy release the GIL; fork + polars can hang
+        for r, p, b in ex.map(evaluate_group, tasks):
+            rows += r
+            paired += p
+            budget += b
+            if r:
+                print(f"[ok] {r[0]['subset']} / {r[0]['group']}", flush=True)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     sc = pl.DataFrame(rows)
     pr = pl.DataFrame(paired)
     sc.write_csv(out / "scores_by_series.csv")
     pr.write_csv(out / "paired.csv")
+    bu = pl.DataFrame(budget)
+    bu.write_csv(out / "budget.csv")
 
     def table(d: pl.DataFrame) -> list[str]:
         return ["| " + " | ".join(d.columns) + " |", "|" + "---|" * len(d.columns)] + \
@@ -171,6 +220,13 @@ def main():
                       & (pl.col("baseline") == "depth_vs_threshold"))
         if v.height:
             lines += table(v.pivot(on="group", index="model", values="verdict"))
+        lines += ["", f"### same alarm budget, {subset} rows, all series (events caught / warning precision / false alarms per series-day)", ""]
+        bt = bu.filter((pl.col("subset") == subset) & (pl.col("group") == "all series"))
+        if bt.height:
+            bt = bt.with_columns(pl.format("{} / {} / {}", pl.col("event_recall").round(2),
+                                           pl.col("warning_precision").round(3),
+                                           pl.col("false_alarms_per_series_day").round(1)).alias("cell"))
+            lines += table(bt.pivot(on="budget_pct", index="scorer", values="cell"))
         lines.append("")
     (out / "report.md").write_text("\n".join(lines))
     print(f"[ok] report written to {out}")

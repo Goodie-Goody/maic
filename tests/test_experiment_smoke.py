@@ -156,5 +156,7 @@ def test_full_report_runs(tmp_path, features):
     pr = pl.read_csv(tmp_path / "rep" / "paired.csv")
     assert {"v2_xgboost_both", "clock"} <= set(sc["scorer"]) and set(sc["subset"]) == {"all", "unscheduled"}
     assert {"BTCUSDT", "all series"} <= set(sc["group"])
-    assert set(pr["baseline"]) == {"clock", "rule:RV_300s:above"} and "verdict" in pr.columns
+    assert set(pr["baseline"]) == {"clock"} and "verdict" in pr.columns
     assert (tmp_path / "rep" / "report.md").read_text().startswith("# Models vs baselines")
+    bu = pl.read_csv(tmp_path / "rep" / "budget.csv")
+    assert set(bu["budget_pct"]) == {1.0, 2.0, 5.0} and bu["pct_time_in_warning"].max() < 6
