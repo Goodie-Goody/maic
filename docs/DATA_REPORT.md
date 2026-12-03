@@ -6,7 +6,7 @@ that handles each issue is given so the treatment can be checked in code.
 Raw files are never edited: problems are **flagged and excluded**, or the
 rebuild is made robust to them.
 
-Last updated: 2 Dec 2026 (evening).
+Last updated: 3 Dec 2026.
 
 ---
 
@@ -280,11 +280,12 @@ Bybit (all pairs) April 2026 (the 61-hour outage).
   25 bps depth jump by 5–95× from one month to the next (e.g. Bybit BTC
   10 bps: 9.6M USDT in Sep 2025, 0.38M in Oct 2025, 3.1M in Nov 2025).
   Binance and OKX show no such jumps, and the **2 bps depth (the target)
-  stays steady on all venues**. Likely cause: the Bybit feed carries a
-  limited number of price levels per side, so the rebuilt book often does
-  not reach 10–25 bps from the mid. To do before labelling: measure, per
-  bar, how far from the mid the book reaches, and use only the depth bands
-  that every venue covers.
+  stays steady on all venues**. Cause: Bybit's 50 levels per side (section 3)
+  reach only ~3–5 bps on BTC/ETH, so 10/25 bps values exist only in the
+  rare minutes when the book is thin and spread out; their medians describe
+  those minutes, not the month. **Treatment:** Bybit BTC/ETH depth bands
+  beyond 5 bps are not used as model features; the target (2 bps) is
+  unaffected.
 
 ## 9. Trade data notes
 
@@ -302,5 +303,4 @@ Bybit (all pairs) April 2026 (the 61-hour outage).
 - [ ] Bybit top-of-book feed: last affected month
 - [ ] OKX message ordering in Apr–Sep 2026 (no id links to check against)
 - [x] Checkpoint 3 feature report (see 8b)
-- [ ] Book reach per bar (bps from mid) on every venue; drop bands not covered (Bybit 10/25 bps)
 - [ ] Ask the provider to confirm: Binance ordering, Bybit mixed feeds, snapshot policy change (Sep 2026)
