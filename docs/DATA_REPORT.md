@@ -198,6 +198,22 @@ Notes:
   reading/processing such an hour peaked at ~6 GB in one process before the
   streaming filter (commit after `0ba960f`).
 
+## 7b-2. Carried-forward books grow large (speed, not accuracy)
+
+Carrying a book for months (Binance, from the 28 Jun 2025 snapshots) means it
+accumulates every price level ever seen, near or far. By 31 Aug 2025 the
+Binance BTC book held **82k bid / 118k ask levels** and ETH 80k / 55k, versus
+12–13k for SOL and ~2–2.5k once hourly snapshots reset the books (Nov 2026).
+These far levels are genuine but irrelevant to depth within 25 bps; scanning
+them every second made one Binance BTC month take ~2 h.
+
+**Treatment:** the per-second photo now scans a "near" copy of the book
+(levels within 100 bps of the mid, refreshed whenever the mid moves 50 bps);
+the full book is still kept and updated exactly, and level counts / reach
+still use it. Tested identical to a full scan on a book drifting ~6% with
+far levels (`test_near_window_gives_identical_photos_on_a_wide_drifting_book`);
+12× faster on a 100k-level book.
+
 ## 7c. What the rebuild stores
 
 | Folder | Content | Use |

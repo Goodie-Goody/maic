@@ -222,11 +222,15 @@ def replay(book: pl.DataFrame, sample_seconds: float = 1.0, start: datetime | No
     sd = (book["side"] == "bid").cast(pl.Int8).to_numpy() if n else np.zeros(0, np.int8)
     pr = book["price"].cast(pl.Float64).to_numpy() if n else np.zeros(0)
     qt = book["qty"].cast(pl.Float64).to_numpy() if n else np.zeros(0)
+    from maic.features.book_fast import new_side as _ns
+    bn, an = _ns(), _ns()                            # near copy: rebuilt at the first photo of each call
+    fs = np.array([0.0, 0.0, 0.0, np.inf, -np.inf])
+    fl = np.zeros(3, dtype=np.int64)
     j, _ = replay_kernel(t_us.astype(np.int64), et, sd, pr, qt, _ids(book, "first_update_id"),
                          _ids(book, "final_update_id"), _ids(book, "prev_final_update_id"),
                          state.bids, state.asks, state.bids_t, state.asks_t, scal, t0, step, t_end, bands,
                          out_t, out_f, out_i, out_valid, out_crossed,
-                         int(round(heal_seconds * 1e6)), bool(repair), int(chain_mode))
+                         int(round(heal_seconds * 1e6)), bool(repair), int(chain_mode), bn, an, fs, fl)
     state.valid = bool(scal[0])
     state.last_final_id = None if scal[1] == -1 else int(scal[1])
     state.n_snapshots, state.n_gaps, state.last_snapshot_us = int(scal[7]), int(scal[8]), int(scal[9])

@@ -152,3 +152,26 @@ def test_streaming_read_drops_top_of_book_like_the_eager_path(tmp_path):
     fast, n = read_book_file(p, drop_tob=True)
     slow, n2 = drop_top_of_book_snapshots(normalize_book(raw))
     assert n == n2 == 5 and fast.equals(slow) and fast.height == 32
+
+
+def test_near_window_gives_identical_photos_on_a_wide_drifting_book():
+    """Far-away levels + a mid that drifts several %: the near-copy photos must equal a full scan."""
+    import numpy as np
+    rng = np.random.default_rng(3)
+    rows, fid, mid = [], 1, 100.0
+    for k in range(400):                                   # a deep snapshot, levels out to +-20%
+        rows.append((0, "snapshot", "bid", round(mid * (1 - 0.0005 * (k + 1)), 2), 1.0 + k % 7, 1))
+        rows.append((0, "snapshot", "ask", round(mid * (1 + 0.0005 * (k + 1)), 2), 1.0 + k % 5, 1))
+    for s_ in range(1, 600):
+        mid *= 1 + rng.normal(0.0001, 0.0005)              # drifts ~6% over the run (many window refreshes)
+        for _ in range(5):
+            fid += 1
+            side = "bid" if rng.random() < .5 else "ask"
+            off = abs(rng.normal(0, 0.004)) + 0.0002
+            px = round(mid * (1 - off) if side == "bid" else mid * (1 + off), 2)
+            rows.append((s_, "update", side, px, 0.0 if rng.random() < .3 else float(rng.integers(1, 9)), fid))
+    b = msgs(rows)
+    near, _ = replay(b, 1.0, start=T + timedelta(seconds=1), end=T + timedelta(seconds=600))
+    full, _ = replay_reference(b, 1.0, start=T + timedelta(seconds=1), end=T + timedelta(seconds=600))
+    assert abs(near["mid"].drop_nulls()[-1] / near["mid"].drop_nulls()[0] - 1) > 0.02   # the mid really drifted
+    compare(near, full)                                                                   # every column identical
