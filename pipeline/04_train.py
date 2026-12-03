@@ -32,6 +32,8 @@ def main():
             continue
         parts = [f"{k} {v['all']['pr_auc']:.3f}" for k, v in f["scores"].items()]
         print(f"fold {f['fold']} ({f['test_start'][:7]}): PR-AUC " + " | ".join(parts), flush=True)
+        for k, v in f.get("errors", {}).items():
+            print(f"   ! {k} failed: {v}", flush=True)
     print(json.dumps({"results": res["name"], "minutes": round((time.time() - t0) / 60, 1)}))
 
 

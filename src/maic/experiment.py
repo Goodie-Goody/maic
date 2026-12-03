@@ -14,6 +14,7 @@ like A", copy A's YAML and change the 25%.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -252,11 +253,20 @@ def run_experiment(cfg: ExperimentConfig | str | Path, df: pl.DataFrame | None =
                                              cfg.warning_threshold, cfg.warning_min_minutes,
                                              cfg.features.bar_seconds)
 
-        for name, (y_cut, s_tr, s_te) in score_baselines(cfg, train, test, clean).items():
-            cut = fit_cut(s_tr, y_cut) if name != "base_rate" else float("inf")
-            fr["scores"][name] = _score_report(cfg, name, test, yte.astype(float), s_te, cut,
-                                               unsched, clean, clean_un)
-            table = table.with_columns(pl.Series(name, s_te))
+        for name in cfg.baselines:
+            try:                                  # one failing baseline must not stop the run
+                y_cut, s_tr, s_te = score_baselines(replace(cfg, baselines=[name]), train, test, clean)[name]
+                s_te = np.where(np.isfinite(s_te), s_te, np.nan)
+                s_tr = np.where(np.isfinite(s_tr), s_tr, np.nan)
+                cut = fit_cut(s_tr, y_cut) if name != "base_rate" else float("inf")
+                fr["scores"][name] = _score_report(cfg, name, test, yte.astype(float), s_te, cut,
+                                                   unsched, clean, clean_un)
+                table = table.with_columns(pl.Series(name, s_te))
+            except Exception as e:                # noqa: BLE001
+                import traceback
+                fr.setdefault("errors", {})[name] = f"{type(e).__name__}: {e}"
+                print(f"[error] fold {fold.number} baseline {name}: {type(e).__name__}: {e}\n"
+                      + traceback.format_exc(limit=-3), flush=True)
         io.write_parquet(table, io.join(out_dir, f"fold_{fold.number}", "scores.parquet"))
         results["folds"].append(fr)
 

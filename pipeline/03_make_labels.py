@@ -116,7 +116,7 @@ def main():
             labels = walk_forward_filter(feats, cfg.split.folds)
             labels = labels.with_columns((pl.col("regime") == 2).cast(pl.Int8).alias("target"))
         else:
-            labels = decode(fit_hmm(feats), feats, "viterbi")
+            labels = decode(fit_hmm(feats, robust=False), feats, "viterbi")
             labels = labels.with_columns((pl.col("regime") == 2).cast(pl.Int8).alias("target"))
         io.write_asset_table(labels, cfg.data_root, cfg.labels_dir, asset)
 

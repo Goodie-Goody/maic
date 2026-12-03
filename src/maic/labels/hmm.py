@@ -29,21 +29,43 @@ class FittedHMM:
     std: np.ndarray
     state_map: dict[int, int]   # raw HMM state -> 0 calm / 1 elevated / 2 stress
     features: list[str]
+    lo: np.ndarray | None = None    # training 0.1% / 99.9% values (after asinh): inputs are clipped to these
+    hi: np.ndarray | None = None
+    s0: np.ndarray | None = None    # typical size of each input: asinh(x / s0) tames heavy tails
+
+    def transform(self, X: np.ndarray) -> np.ndarray:
+        X = np.asarray(X, dtype=float)
+        if self.s0 is not None:
+            X = np.arcsinh(X / self.s0)
+        if self.lo is not None:
+            X = np.clip(X, self.lo, self.hi)
+        return X
 
     def scale(self, X: np.ndarray) -> np.ndarray:
-        return (X - self.mean) / self.std
+        return np.nan_to_num((self.transform(X) - self.mean) / self.std, nan=0.0, posinf=0.0, neginf=0.0)
 
 
 def fit_hmm(df: pl.DataFrame, features=HMM_FEATURES_V1, n_states: int = 3,
-            n_seeds: int = 5, n_iter: int = 100, rank_feature: str = "RV_300s") -> FittedHMM:
+            n_seeds: int = 5, n_iter: int = 100, rank_feature: str = "RV_300s",
+            robust: bool = True) -> FittedHMM:
     """Fit a diagonal Gaussian HMM, keep the best log-likelihood over seeds.
     States are named by the mean of ``rank_feature`` (lowest = calm)."""
     from hmmlearn.hmm import GaussianHMM
 
     X = df.select(features).drop_nulls().to_numpy().astype(float)
     X = X[np.isfinite(X).all(1)]                       # NaN / inf are missing too
+    # Heavy tails (e.g. Kyle lambda up to 1e300) break the Gaussian fit: use
+    # asinh(x / typical size), which is ~linear near 0 and ~log in the tails.
+    # robust=False reproduces v1 exactly (plain z-scores).
+    s0 = lo = hi = None
+    if robust:
+        s0 = np.median(np.abs(X), axis=0)
+        s0[~np.isfinite(s0) | (s0 == 0)] = 1.0
+        X = np.arcsinh(X / s0)
+        lo, hi = np.quantile(X, 0.001, axis=0), np.quantile(X, 0.999, axis=0)
+        X = np.clip(X, lo, hi)
     mean, std = X.mean(0), X.std(0)
-    std[std == 0] = 1.0
+    std[~np.isfinite(std) | (std == 0)] = 1.0
     Xs = (X - mean) / std
     best, best_ll = None, -np.inf
     for seed in range(n_seeds):
@@ -55,7 +77,7 @@ def fit_hmm(df: pl.DataFrame, features=HMM_FEATURES_V1, n_states: int = 3,
             best, best_ll = m, ll
     order = np.argsort(best.means_[:, features.index(rank_feature)])
     state_map = {int(raw): rank for rank, raw in enumerate(order)}
-    return FittedHMM(best, mean, std, state_map, list(features))
+    return FittedHMM(best, mean, std, state_map, list(features), lo, hi, s0)
 
 
 def forward_filter_proba(fitted: FittedHMM, X: np.ndarray) -> np.ndarray:

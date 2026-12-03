@@ -113,6 +113,7 @@ def test_hmm_baseline_survives_nan_and_inf():
     d = {c: rng.normal(size=n) for c in ["RV_300s", "OFI_300s", "Kyle_lambda_300s", "intensity_300s"]}
     d["Kyle_lambda_300s"][::7] = np.nan
     d["RV_300s"][::11] = np.inf
+    d["Kyle_lambda_300s"][::13] = 1e305                     # finite but overflows when squared
     df = pl.DataFrame({"time": [T0 + timedelta(minutes=i) for i in range(n)], "asset": ["a"] * n, **d}
                       ).with_columns(pl.col("time").dt.cast_time_unit("us"))
     _, s_tr, s_te = hmm_score(df.head(4000), df.tail(1000), n_seeds=1, n_iter=5)
