@@ -120,3 +120,114 @@ def build_event_labels(features: pl.DataFrame, cfg: EventConfig, bar_seconds: in
                                  refresh_minutes, min_history)
     labels = onset_target(rows, events, cfg.horizon_minutes)
     return labels.select("time", "asset", "threshold", "in_event", "target"), events
+
+
+# --------------------------------------------------------------------------
+# v2 study labels with gap rules (Step 6)
+# --------------------------------------------------------------------------
+#
+# Words used below:
+#   known      the measure can be trusted in this minute: the month is usable,
+#              the book was valid for >= ``min_valid_frac`` of the minute, the
+#              value exists, and the threshold has enough history.
+#   candidate  a run of known minutes past the threshold.
+#   event      a candidate lasting >= min_duration, starting >= cooldown after
+#              the previous event ended. A run cut short by unknown minutes is
+#              kept as an event too (it may have lasted longer).
+#   clean      an event whose start we are sure of: the whole cooldown window
+#              before it is known. Otherwise the start is "censored" (it may have
+#              begun during the gap, or another event may have hidden in it).
+#
+# target(t) = 1   a clean event starts in (t, t + horizon]
+#           = 0   every minute of (t, t + horizon] is known, no event starts there
+#           = null otherwise, or t is inside a stress run, or the horizon runs
+#             past the data.
+
+def _runs(flag: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Start (inclusive) and end (exclusive) indices of True runs."""
+    d = np.diff(np.concatenate([[0], flag.astype(np.int8), [0]]))
+    return np.flatnonzero(d == 1), np.flatnonzero(d == -1)
+
+
+def stress_labels(feats: pl.DataFrame, cfg: EventConfig, bar_seconds: int = 60,
+                  usable_months: set[str] | None = None, min_valid_frac: float = 0.9,
+                  min_history_bars: int = 3 * 1440, refresh_minutes: float = 60,
+                  asset: str | None = None) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Labels for one series on a complete time grid. Returns (labels, events)."""
+    asset = asset or (feats["asset"][0] if "asset" in feats.columns else "asset")
+    f = feats.sort("time").unique("time", keep="last", maintain_order=True)
+    grid = pl.DataFrame({"time": pl.datetime_range(f["time"].min(), f["time"].max(),
+                                                    interval=f"{bar_seconds}s", eager=True,
+                                                    time_unit=f.schema["time"].time_unit,
+                                                    time_zone=f.schema["time"].time_zone)})
+    keep = ["time", cfg.measure] + [c for c in ("qc_book_valid_frac",) if c in f.columns]
+    g = grid.join(f.select(keep), on="time", how="left")
+    n = g.height
+    m = g[cfg.measure].cast(pl.Float64).fill_null(np.nan).to_numpy()
+    ok = np.isfinite(m) & (m >= 0)
+    if "qc_book_valid_frac" in g.columns:
+        ok &= g["qc_book_valid_frac"].fill_null(0.0).to_numpy() >= min_valid_frac
+    if usable_months is not None:
+        # a bar labelled T covers (T - bar, T]: it belongs to the month of T - 1 µs
+        ym = (g["time"] - timedelta(microseconds=1)).dt.strftime("%Y-%m").to_numpy()
+        ok &= np.isin(ym, list(usable_months))
+    times = g["time"].dt.replace_time_zone(None).to_numpy()
+    thr = causal_threshold(times, np.where(ok, m, np.nan), cfg.quantile, cfg.lookback_minutes,
+                           refresh_minutes, min_history_bars)
+    known = ok & np.isfinite(thr)
+    past = known & ((m < thr) if cfg.direction == "below" else (m > thr))
+
+    min_bars = max(1, int(round(cfg.min_duration_minutes * 60 / bar_seconds)))
+    cool = int(round(cfg.cooldown_minutes * 60 / bar_seconds))
+    H = int(round(cfg.horizon_minutes * 60 / bar_seconds))
+    unknown_cum = np.concatenate([[0], np.cumsum(~known)])      # unknown in [a, b) = cum[b] - cum[a]
+
+    starts, ends = _runs(past)
+    in_event = np.zeros(n, bool)
+    clean_start = np.zeros(n, bool)
+    cens_start = np.zeros(n, bool)
+    ev, last_end = [], None
+    gtimes = g["time"].to_list()
+    for i, j in zip(starts.tolist(), ends.tolist()):
+        cut_by_unknown = j >= n or not known[j]
+        if (j - i) < min_bars and not cut_by_unknown:
+            continue                                   # a blip, not an event
+        in_event[i:j] = True                           # stressed now: nothing to forecast
+        if last_end is not None and (i - last_end) < cool:
+            last_end = j                               # continuation of the previous episode
+            continue
+        a = max(0, i - cool)
+        censored = i - cool < 0 or (unknown_cum[i] - unknown_cum[a]) > 0
+        (cens_start if censored else clean_start)[i] = True
+        ev.append({"asset": asset, "start": gtimes[i],
+                   "end": gtimes[j - 1] + timedelta(seconds=bar_seconds),
+                   "duration_s": float((j - i) * bar_seconds),
+                   "start_censored": bool(censored), "end_censored": bool(cut_by_unknown)})
+        last_end = j
+
+    # target: look at bars k+1 .. k+H
+    cs = np.concatenate([[0], np.cumsum(clean_start)])
+    zs = np.concatenate([[0], np.cumsum(cens_start)])
+    k = np.arange(n)
+    hi = np.minimum(k + H + 1, n)
+    lo = np.minimum(k + 1, n)
+    has_clean = (cs[hi] - cs[lo]) > 0
+    has_cens = (zs[hi] - zs[lo]) > 0
+    has_unknown = (unknown_cum[hi] - unknown_cum[lo]) > 0
+    full = k + H < n
+    tgt = np.where(has_clean, 1.0, np.where(has_unknown | has_cens, np.nan, 0.0))
+    tgt[~full | in_event] = np.nan
+
+    labels = g.select("time").with_columns(
+        pl.lit(asset).alias("asset"),
+        pl.Series("threshold", thr),
+        pl.Series("known", known),
+        pl.Series("past_threshold", past),
+        pl.Series("in_event", in_event),
+        pl.Series("target", tgt).fill_nan(None).cast(pl.Int8),
+    )
+    tu, tz = f.schema["time"].time_unit, f.schema["time"].time_zone
+    events = pl.DataFrame(ev, schema={"asset": pl.String, "start": pl.Datetime(tu, tz),
+                                      "end": pl.Datetime(tu, tz), "duration_s": pl.Float64,
+                                      "start_censored": pl.Boolean, "end_censored": pl.Boolean})
+    return labels, events

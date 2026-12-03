@@ -60,3 +60,86 @@ def test_viterbi_uses_future_but_filter_does_not(features):
     # Viterbi may change past labels when future data arrives (look-ahead). Not asserted to
     # differ on every sample, but it is allowed to; the filter is not.
     assert v_full.shape == v_part.shape
+
+
+# ---- v2 labels with gap rules -------------------------------------------------
+
+from datetime import datetime, timezone  # noqa: E402
+
+from maic.labels.events import stress_labels  # noqa: E402
+from maic.labels.report import monthly_summary, overlap, series_summary  # noqa: E402
+
+_CFG = EventConfig(measure="book_depth_2bps_min", direction="below", quantile=0.01,
+                   lookback_minutes=600, min_duration_minutes=2, cooldown_minutes=60, horizon_minutes=30)
+
+
+def _depth(n=2000, dips=((1000, 5),), drop=None, t0=datetime(2025, 7, 1, tzinfo=timezone.utc), seed=1):
+    rng = np.random.default_rng(seed)
+    d = 100 + rng.uniform(0, 10, n)
+    for s, L in dips:
+        d[s:s + L] = 1.0
+    df = pl.DataFrame({"time": [t0 + timedelta(minutes=i + 1) for i in range(n)],
+                       "book_depth_2bps_min": d, "qc_book_valid_frac": np.ones(n)}
+                      ).with_columns(pl.col("time").dt.cast_time_unit("us"))
+    if drop is not None:
+        df = df.filter(~pl.int_range(pl.len()).is_in(list(drop)))
+    return df
+
+
+def _lab(df, **kw):
+    return stress_labels(df, _CFG, 60, min_history_bars=100, refresh_minutes=10, asset="x.BTC", **kw)
+
+
+def test_clean_event_and_its_target():
+    lab, ev = _lab(_depth())
+    assert ev.height == 1 and not ev["start_censored"][0] and ev["duration_s"][0] == 300
+    t = lab["target"].to_list()
+    assert t[970:1000] == [1] * 30 and t[969] == 0        # 30 min before the start (start = row 1000)
+    assert t[1000:1005] == [None] * 5                   # inside the stress run
+
+
+def test_one_minute_blip_is_not_an_event():
+    lab, ev = _lab(_depth(dips=((1000, 1),)))
+    assert ev.height == 0 and lab["target"][980] == 0
+
+
+def test_missing_minutes_before_start_censor_the_onset():
+    lab, ev = _lab(_depth(drop=range(990, 995)))         # rows missing 10 min before the dip
+    assert ev.height == 1 and ev["start_censored"][0]
+    t = lab["target"].to_list()
+    assert all(x is None for x in t[960:1000])          # cannot say 1 or 0 here
+    assert t[950] == 0
+
+
+def test_unknown_minute_in_horizon_makes_target_null():
+    df = _depth(dips=()).with_columns(
+        pl.when(pl.int_range(pl.len()) == 1500).then(0.5).otherwise(pl.col("qc_book_valid_frac"))
+        .alias("qc_book_valid_frac"))
+    lab, ev = _lab(df)
+    t = lab["target"].to_list()
+    assert t[1470] is None and t[1499] is None and t[1469] == 0 and t[1500] == 0
+
+
+def test_unusable_month_is_unknown():
+    lab, _ = _lab(_depth(n=200, dips=()), usable_months={"2025-06"})
+    assert not lab["known"].any() and lab["target"].is_null().all()
+
+
+def test_cooldown_merges_a_second_dip():
+    lab, ev = _lab(_depth(dips=((1000, 5), (1030, 5), (1700, 5))))
+    assert ev.height == 2                                 # 1030 is within 60 min of 1005
+    assert lab["in_event"][1031]                          # still stressed: no target
+    assert lab["target"][1031] is None
+
+
+def test_report_runs_and_finds_overlap():
+    a, ea = _lab(_depth())
+    b, eb = stress_labels(_depth(seed=2).with_columns(pl.lit(0).alias("_")), _CFG, 60, min_history_bars=100,
+                          refresh_minutes=10, asset="y.BTC")
+    labels, events = pl.concat([a, b]), pl.concat([ea, eb])
+    m = monthly_summary(labels, events)
+    ov = overlap(events)
+    same = ov.filter(pl.col("duration_s") == 300)            # the injected dip, on both venues
+    assert same.height == 2 and same["other_venue"].all() and not ov["other_coin"].any()
+    s = series_summary(m, ov)
+    assert s.height == 2 and (s["clean_events"] >= 1).all()
