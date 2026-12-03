@@ -322,6 +322,46 @@ Run: `pipeline/03_make_labels.py`; report in `docs/labels/` (`summary.md`,
   avoids the scheduled windows (17:30–18:00 daily; 08:25–08:45 and
   09:25–10:10 on weekdays; `maic/calendar.py`).
 
+## 8d. Robustness targets and "does an event matter?" (3 Dec 2026)
+
+Fixed before any model result (`label_variants` in `configs/v2_base.yaml`);
+reports in `docs/labels/{variant}/`. Clean events, all 9 series:
+
+| Target | Clean events | Per known month (per series) | Target rate | Starts 17:00–18:00 NY |
+|---|---|---|---|---|
+| main (1% line, >= 2 min) | 3,676 | 27–37 | 2.2–2.6% | 21% |
+| severe_duration (>= 5 min) | 1,249 | 9–12 | 0.6–0.9% | |
+| severe_depth (0.5% line) | 2,330 | 18–23 | 1.3–1.5% | |
+| bid_side (buy-side depth only) | 3,179 | 24–32 | 1.7–2.2% | 8% |
+| clock_adjusted (vs usual depth at this NY time) | 3,356 | 27–38 | 1.9–2.6% | 7% |
+
+* The clock-adjusted target removes most of the daily 17:44 cluster (21% →
+  7%) but keeps the 08:30 cluster (6–7%): data releases are not daily, so on
+  release days the drop is unusual for that time. As intended.
+* The 17:44 dip is mostly on the **ask** side: only 8% of buy-side events
+  start in that hour.
+* Buy-side events are less often shared with another venue (22–41% vs ~50%).
+
+**Does an event matter?** (`pipeline/03d_event_impact.py`, `docs/labels/impact.md`).
+30 minutes after each clean event vs the same New York clock time on calm
+nearby days (median ratio, share of events above 1):
+
+| | |Δprice| | volatility | spread | depth 2 bps | volume | vol. below 7-day median at onset |
+|---|---|---|---|---|---|---|
+| all events (3,676) | 2.1× (73%) | 2.1× (90%) | 1.05× (78%) | 0.60× (7%) | 3.1× (88%) | 16% |
+| unscheduled (2,452) | 2.4× (75%) | 2.3× (93%) | 1.06× (81%) | 0.58× (5%) | 3.6× (91%) | 11% |
+| scheduled times (1,224) | 1.7× (67%) | 1.7× (84%) | 1.04× (74%) | 0.64× (10%) | 2.0× (80%) | 27% |
+| lasting >= 5 min (750) | 3.0× (79%) | 3.1× (92%) | 1.16× (84%) | 0.45× (3%) | 4.9× (91%) | 15% |
+
+Same pattern on every venue. Reading: after an event, depth stays ~40% lower
+for half an hour while prices move twice as much and three times as much is
+traded, so events are economically real, and longer events matter more.
+The spread barely changes: in these liquid pairs stress shows up as **thin
+depth, not a wider spread**, which supports depth (not spread) as the target.
+Most events (84%) start when volatility is already above its weekly median:
+stress and volatility go together, so the volatility rule is a serious
+baseline and the paper must show the models beat it.
+
 ## 9. Trade data notes
 
 * Trade counts vary strongly with market activity: e.g. Binance BTC
