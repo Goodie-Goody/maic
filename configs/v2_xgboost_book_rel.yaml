@@ -1,0 +1,8 @@
+# Step 6c, iteration 2 (3 Dec, after iteration 1 lost to depth_vs_threshold on unscheduled rows):
+# xgboost, inputs = book + clock + RELATIVE inputs (each vs its own past-7-day normal;
+# depth vs its stress line; depth change over 5 / 15 min). See docs/results/ITERATIONS.md.
+extends: v2_base.yaml
+name: v2_xgboost_book_rel
+feature_groups: [book, clock, relative]
+model:
+  name: xgboost

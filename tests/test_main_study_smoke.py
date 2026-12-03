@@ -2,7 +2,7 @@
 raw hours -> trade + book features -> depth-collapse labels -> experiment, OKX locked."""
 
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import polars as pl
@@ -71,3 +71,28 @@ def test_main_study_runs_and_keeps_okx_locked(tmp_path):
     assert opened["venues"] == ["binance", "okx"]
     saved = json.loads(Path(tmp_path / "res" / "opened" / "metrics.json").read_text())
     assert saved["holdout_unlocked"] is True
+
+
+def test_relative_features_are_past_only_and_per_series():
+    import numpy as np
+    from maic.experiment import add_relative_features
+    t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    n = 10 * 1440
+    times = [t0 + timedelta(minutes=i) for i in range(n)]
+    big = pl.DataFrame({"time": times, "asset": "a", "book_depth_2bps_min": np.full(n, 1000.0),
+                        "threshold": np.full(n, 500.0), "RV_300s": np.full(n, 2.0)})
+    small = big.with_columns(pl.lit("b").alias("asset"), pl.col("book_depth_2bps_min") / 100)
+    df = pl.concat([big, small]).with_columns(pl.col("time").dt.cast_time_unit("us"))
+    df = df.with_columns(pl.when((pl.col("asset") == "a") & (pl.col("time") == times[-1]))
+                         .then(10.0).otherwise(pl.col("book_depth_2bps_min")).alias("book_depth_2bps_min"))
+    out = add_relative_features(df, {"book", "trade"})
+    a = out.filter(pl.col("asset") == "a")
+    b = out.filter(pl.col("asset") == "b")
+    # same relative level for both series although raw depth differs 100x
+    assert abs(a["relbook_depth_2bps_min"][5000]) < 1e-9 and abs(b["relbook_depth_2bps_min"][5000]) < 1e-9
+    assert a["relbook_depth_2bps_min"][:1440].is_null().all()            # needs a day of history
+    # the last-minute drop shows up at once, and does not leak into earlier rows
+    assert a["relbook_depth_2bps_min"][-1] < -4 and abs(a["relbook_depth_2bps_min"][-2]) < 1e-9
+    assert abs(a["relbook_depth_vs_line"][0] - np.log(2)) < 1e-9
+    assert a["relbook_depth_chg_5m"][-1] < -4 and a["relbook_depth_chg_5m"][3] is None
+    assert abs(a["reltrade_RV_300s"][5000]) < 1e-9

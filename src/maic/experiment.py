@@ -111,20 +111,66 @@ def add_clock_features(df: pl.DataFrame) -> pl.DataFrame:
                            pl.Series("clock_sun", (wd == 6).astype(np.int8)))
 
 
+REL_BOOK = ["book_depth_1bps_min", "book_depth_2bps_min", "book_depth_5bps_min", "book_depth_2bps_mean",
+            "book_spread_bps_mean"]
+REL_TRADE = ["RV_60s", "RV_300s", "intensity_300s", "volume", "ILLIQ_300s"]
+
+
+def _rolling_mean_by(expr: pl.Expr, window: str, min_n: int) -> pl.Expr:
+    try:                                                   # polars >= 1.21
+        return expr.rolling_mean_by("time", window_size=window, min_samples=min_n, closed="left")
+    except TypeError:
+        return expr.rolling_mean_by("time", window_size=window, min_periods=min_n, closed="left")
+
+
+def add_relative_features(df: pl.DataFrame, groups: set[str], measure: str = "book_depth_2bps_min") -> pl.DataFrame:
+    """Each input compared with ITS OWN recent normal (past only), so the model
+    sees "unusually thin / busy for this series right now" instead of raw
+    dollars that mean different things per coin and per month:
+
+      rel_X        log(X) minus the mean of log(X) over the previous 7 days (this series)
+      rel_depth_vs_line   log(depth 2 bps / its stress line)  [book]
+      rel_depth_chg_5m / _15m   change of log depth 2 bps over the last 5 / 15 minutes  [book]
+
+    Names start with "relbook_" or "reltrade_" so they follow the book / trade groups."""
+    cols = (REL_BOOK if "book" in groups else []) + (REL_TRADE if "trade" in groups else [])
+    cols = [c for c in cols if c in df.columns]
+    df = df.sort("asset", "time")
+    lg = {c: pl.when(pl.col(c) > 0).then(pl.col(c).log()).otherwise(None) for c in cols}
+    exprs = []
+    for c in cols:
+        prefix = "relbook_" if c.startswith("book_") else "reltrade_"
+        base = _rolling_mean_by(lg[c], "7d", 1440).over("asset")
+        exprs.append((lg[c] - base).alias(prefix + c.removeprefix("book_")))
+    if "book" in groups and measure in df.columns:
+        ld = pl.when(pl.col(measure) > 0).then(pl.col(measure).log()).otherwise(None)
+        if "threshold" in df.columns:
+            exprs.append(pl.when(pl.col("threshold") > 0).then(ld - pl.col("threshold").log())
+                         .otherwise(None).alias("relbook_depth_vs_line"))
+        for k in (5, 15):
+            past = ld.shift(k).over("asset")
+            gap_ok = (pl.col("time") - pl.col("time").shift(k).over("asset")) == pl.duration(minutes=k)
+            exprs.append(pl.when(gap_ok).then(ld - past).otherwise(None).alias(f"relbook_depth_chg_{k}m"))
+    return df.with_columns(exprs)
+
+
 def feature_columns(cfg: ExperimentConfig, df: pl.DataFrame) -> list[str]:
     if cfg.feature_columns:
         return list(cfg.feature_columns)
     cols = model_feature_columns(df, tuple(cfg.drop_feature_prefixes),
                                  extra_exclude=LABEL_SIDE_COLUMNS | {cfg.label_column})
     groups = set(cfg.feature_groups)
-    unknown = groups - {"trade", "book", "clock"}
+    unknown = groups - {"trade", "book", "clock", "relative"}
     if unknown:
         raise ValueError(f"unknown feature_groups {unknown}")
     keep = []
     for c in cols:
         is_clock = c.startswith("clock_")
         is_book = c.startswith("book_")
-        if is_clock:
+        if c.startswith(("relbook_", "reltrade_")):
+            if "relative" in groups:
+                keep.append(c)
+        elif is_clock:
             if "clock" in groups:
                 keep.append(c)
         elif (is_book and "book" in groups) or (not is_book and "trade" in groups) or c == "asset_id":
@@ -206,6 +252,8 @@ def run_experiment(cfg: ExperimentConfig | str | Path, df: pl.DataFrame | None =
     df = apply_lock_box(cfg, df if df is not None else load_dataset(cfg, needed_columns(cfg)))
     if "clock" in cfg.feature_groups:
         df = add_clock_features(df)
+    if "relative" in cfg.feature_groups:
+        df = add_relative_features(df, set(cfg.feature_groups), cfg.events.measure)
     events = load_events(cfg)
     if events is not None:
         events = events.filter(pl.col("asset").is_in(df["asset"].unique().to_list()))
