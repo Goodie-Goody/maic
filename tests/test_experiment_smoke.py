@@ -103,3 +103,17 @@ def test_clock_and_recent_scores_by_hand():
     a = both["asset"].to_numpy() == "a"
     assert same[a][101] == 0 and same[a][102] == 1 and same[a][116] == 1 and same[a][117] == 0  # known at 102
     assert other[a][102] == 1 and other[~a][102] == 1
+
+
+def test_hmm_baseline_survives_nan_and_inf():
+    import numpy as np
+    from maic.baselines import hmm_score
+    rng = np.random.default_rng(0)
+    n = 5000
+    d = {c: rng.normal(size=n) for c in ["RV_300s", "OFI_300s", "Kyle_lambda_300s", "intensity_300s"]}
+    d["Kyle_lambda_300s"][::7] = np.nan
+    d["RV_300s"][::11] = np.inf
+    df = pl.DataFrame({"time": [T0 + timedelta(minutes=i) for i in range(n)], "asset": ["a"] * n, **d}
+                      ).with_columns(pl.col("time").dt.cast_time_unit("us"))
+    _, s_tr, s_te = hmm_score(df.head(4000), df.tail(1000), n_seeds=1, n_iter=5)
+    assert len(s_tr) == 4000 and np.isfinite(s_te).mean() > 0.5

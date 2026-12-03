@@ -40,7 +40,8 @@ def fit_hmm(df: pl.DataFrame, features=HMM_FEATURES_V1, n_states: int = 3,
     States are named by the mean of ``rank_feature`` (lowest = calm)."""
     from hmmlearn.hmm import GaussianHMM
 
-    X = df.select(features).drop_nulls().to_numpy()
+    X = df.select(features).drop_nulls().to_numpy().astype(float)
+    X = X[np.isfinite(X).all(1)]                       # NaN / inf are missing too
     mean, std = X.mean(0), X.std(0)
     std[std == 0] = 1.0
     Xs = (X - mean) / std
@@ -80,7 +81,9 @@ def decode(fitted: FittedHMM, df: pl.DataFrame, method: str = "filter") -> pl.Da
     parts = []
     for part in df.partition_by("asset", maintain_order=True):
         part = part.sort("time")
-        ok = part.select(pl.all_horizontal(pl.col(fitted.features).is_not_null())).to_series()
+        ok = part.select(pl.all_horizontal(
+            [pl.col(c).is_not_null() & pl.col(c).cast(pl.Float64).is_finite() for c in fitted.features]
+        )).to_series().fill_null(False)
         sub = part.filter(ok)
         X = sub.select(fitted.features).to_numpy()
         if method == "viterbi":

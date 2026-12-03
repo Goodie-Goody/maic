@@ -199,7 +199,8 @@ def hmm_score(train: pl.DataFrame, test: pl.DataFrame, features=None, recent_day
         if a_tr.height == 0:
             continue
         a_tr = a_tr.filter(pl.col("time") >= a_tr["time"].max() - timedelta(days=recent_days))
-        if a_tr.drop_nulls(features).height < 1000:
+        finite = a_tr.select(pl.all_horizontal([pl.col(c).cast(pl.Float64).is_finite() for c in features]))
+        if int(finite.to_series().fill_null(False).sum()) < 1000:
             continue
         fitted = fit_hmm(a_tr, features, n_seeds=n_seeds, n_iter=n_iter)
         tr_parts.append(a_tr)
