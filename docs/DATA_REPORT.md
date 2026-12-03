@@ -244,6 +244,37 @@ First results (test months, Sep–Oct 2026, all 9 series): book valid 1.0,
 crossed 0.0, mid-vs-trade gap 0.0006 bps (Binance BTC) to 0.42 bps (SOL,
 ≈ half a price tick).
 
+## 8b. Results of the full rebuild (3 Dec 2026)
+
+All 162 series-months built, 0 errors (`docs/quality/`: `series_months.csv`,
+`usable.csv`, `feature_checks.csv`, `flags.md`).
+
+**Usable order-book months** (book valid ≥ 90% of seconds, crossed < 1%):
+
+| Series | Usable | Not usable | Why |
+|---|---|---|---|
+| Binance BTC / ETH / SOL | 17 / 18 | 2026-04 | April 2026 outages (4–5, 9–10 Apr) |
+| Bybit BTC, ETH | 15 / 18 | 2025-06, 2026-04, 2026-05 | first 2.7 days unchained; Apr outage (11–14 Apr); May 2026 chaining still partial |
+| Bybit SOL | 17 / 18 | 2025-06 | first 2.7 days |
+| OKX BTC / ETH / SOL | 7 / 18 | 2025-06 → 2026-04 | no snapshots before Apr 2026; April also has outages |
+
+**Consequence:** the OKX transfer test runs on **May–November 2026** (7
+months). Unusable months are excluded by month for the book target; within
+usable months, single minutes with an invalid book are excluded by the qc
+flags.
+
+**Usable trade months** (hour files present for ≥ 95% of bars): all, except
+Bybit (all pairs) April 2026 (the 61-hour outage).
+
+**Checkpoint 3 (features):**
+* No infinite values. Missing values in trade features come from outages and
+  warm-up after them (expected).
+* **size_HHI slightly negative in 41 series-month-features** (2–43 bars each):
+  a rounding remainder of rolling sums after a very large trade leaves the
+  window. Fixed in code (rolling sums of non-negative quantities floored at 0,
+  HHI clipped to [0, 1]); for the files already built, the same clip is
+  applied when loading (`fix_known_feature_issues`), so no rebuild needed.
+
 ## 9. Trade data notes
 
 * Trade counts vary strongly with market activity: e.g. Binance BTC
@@ -253,11 +284,11 @@ crossed 0.0, mid-vs-trade gap 0.0006 bps (Binance BTC) to 0.42 bps (SOL,
 
 ## 10. Open items
 
-- [ ] Per-month gap / heal / repair counts for all series (from the full rebuild)
+- [x] Per-month gap / heal / repair counts for all series (`docs/quality/series_months.csv`)
 - [ ] Cause of Binance crossed-book repairs without gaps
 - [ ] Bybit: first date the deep feed chains (between 30 Jun and 1 Jul 2025?)
 - [ ] Binance out-of-order period: first and last affected month
 - [ ] Bybit top-of-book feed: last affected month
 - [ ] OKX message ordering in Apr–Sep 2026 (no id links to check against)
-- [ ] Checkpoint 3 feature report
+- [x] Checkpoint 3 feature report (see 8b)
 - [ ] Ask the provider to confirm: Binance ordering, Bybit mixed feeds, snapshot policy change (Sep 2026)

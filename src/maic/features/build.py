@@ -90,7 +90,10 @@ def bars_to_features(bars: pl.DataFrame, cfg: FeatureConfig | None = None) -> pl
     for w_s in cfg.windows_s:
         n = seconds_to_bars(w_s, b)
         name = f"{w_s}s"
-        s = lambda c: pl.col(c).rolling_sum(window_size=n)  # noqa: E731
+        # rolling sums of non-negative quantities, floored at 0: a running sum that
+        # adds and subtracts can leave a tiny negative remainder after a huge
+        # value leaves the window (seen as size_HHI < 0 in the Dec 2026 checks)
+        s = lambda c: pl.col(c).rolling_sum(window_size=n).clip(lower_bound=0)  # noqa: E731
         vb, vs, nb, ns = s("v_buy"), s("v_sell"), s("n_buy"), s("n_sell")
         vol, quote = s("volume"), s("quote_volume")
         vwap = quote / (vol + EPS)
@@ -104,7 +107,7 @@ def bars_to_features(bars: pl.DataFrame, cfg: FeatureConfig | None = None) -> pl
             ((pl.col("close") - vwap) / (vwap + EPS)).alias(f"VWAP_dev_{name}"),
         ]
         if cfg.include_size_hhi:
-            exprs.append((s("sum_sq_qty") / (vol ** 2 + EPS)).alias(f"size_HHI_{name}"))
+            exprs.append((s("sum_sq_qty") / (vol ** 2 + EPS)).clip(0.0, 1.0).alias(f"size_HHI_{name}"))
         if n >= 3:
             m = lambda e: e.rolling_mean(window_size=n)  # noqa: E731
             r, sv = pl.col("ret_bar"), pl.col("sv_bar")

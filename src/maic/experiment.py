@@ -31,10 +31,17 @@ from maic.splits import make_folds, split
 LABEL_SIDE_COLUMNS = {"threshold", "in_event", "target", "regime", "p_stress", "fold"}
 
 
+def fix_known_feature_issues(f: pl.DataFrame) -> pl.DataFrame:
+    """Repairs for feature files built before a fix (see docs/DATA_REPORT.md):
+    size_HHI must lie in [0, 1] (rolling-sum rounding made a few values < 0)."""
+    hhi = [c for c in f.columns if c.startswith("size_HHI_")]
+    return f.with_columns([pl.col(c).clip(0.0, 1.0) for c in hhi]) if hhi else f
+
+
 def load_dataset(cfg: ExperimentConfig) -> pl.DataFrame:
     frames = []
     for asset in cfg.assets:
-        f = io.read_asset_table(cfg.data_root, cfg.features_dir, asset)
+        f = fix_known_feature_issues(io.read_asset_table(cfg.data_root, cfg.features_dir, asset))
         lab = io.read_asset_table(cfg.data_root, cfg.labels_dir, asset)
         lab = lab.select(["time", "asset"] + [c for c in lab.columns if c in LABEL_SIDE_COLUMNS])
         frames.append(f.join(lab, on=["asset", "time"], how="inner"))
