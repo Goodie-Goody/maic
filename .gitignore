@@ -21,7 +21,7 @@ data_cache/
 data_cache_production/
 
 # Local result outputs
-results/
+/results/
 baseline_results.*
 ablation_results.*
 
