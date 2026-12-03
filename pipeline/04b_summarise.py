@@ -27,6 +27,14 @@ EV_KEYS = ["event_recall", "warning_precision", "false_alarms_per_day", "pct_tim
            "lead_median_min"]
 
 
+def _nanmean(fm: pl.DataFrame, k: str):
+    """Mean over folds, skipping folds where the metric is undefined (e.g. no warnings)."""
+    if fm.height == 0:
+        return None
+    v = fm[k].cast(pl.Float64).fill_null(np.nan).to_numpy()
+    return round(float(np.nanmean(v)), 3) if np.isfinite(v).any() else None
+
+
 def ap(df: pl.DataFrame, col: str) -> float:
     d = df.drop_nulls(col).filter(pl.col(col).is_not_nan())
     y = d["y_true"].to_numpy()
@@ -81,8 +89,7 @@ def main():
                            "pr_auc_ci_high": round(bt["ci_high"], 4),
                            "lift": round(bt["estimate"] / base, 2) if base else None,
                            "roc_auc": round(roc, 4), "coverage": round(dd.height / d.height, 3)}
-                          | {k: (round(float(fm[k].cast(pl.Float64).mean()), 3) if fm.height and fm[k].null_count() < fm.height else None)
-                             for k in EV_KEYS})
+                          | {k: _nanmean(fm, k) for k in EV_KEYS})
             print(f"{sub:12s} {s:28s} PR-AUC {bt['estimate']:.4f} [{bt['ci_low']:.4f}, {bt['ci_high']:.4f}]",
                   flush=True)
     pooled = pl.DataFrame(pooled).sort("subset", "pr_auc", descending=[False, True])
