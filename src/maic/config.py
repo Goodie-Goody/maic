@@ -85,6 +85,7 @@ class ExperimentConfig:
     split: SplitConfig = field(default_factory=SplitConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
     warning_threshold: float = 0.5
+    validation_days: int = 30          # last training month: picks the model's warning cut
     warning_min_minutes: float = 0.0     # warning must hold this long before it counts
     # Which inputs the model sees: any of "trade", "book". Ignored if feature_columns is set.
     feature_groups: list[str] = field(default_factory=lambda: ["trade", "book"])

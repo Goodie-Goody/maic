@@ -35,7 +35,8 @@ def test_full_pipeline_runs(tmp_path, features):
     res = run_experiment(cfg)
     fold = res["folds"][0]
     assert "skipped" not in fold
-    assert fold["model"]["n"] > 0 and "events" in fold and "threshold_rule" in fold
+    assert fold["model"]["n"] > 0 and "events_all" in fold["scores"]["model"]
+    assert {"all", "unscheduled"} <= set(fold["scores"]["model"])
     assert not any(c.startswith("VWAP_") and "dev" not in c for c in res["features"])
     pred = pl.read_parquet(tmp_path / "results" / "smoke" / "fold_1" / "predictions.parquet")
     assert {"time", "asset", "y_true", "prob"} <= set(pred.columns)

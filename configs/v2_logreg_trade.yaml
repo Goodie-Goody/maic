@@ -1,5 +1,6 @@
+# Step 6c: logreg, inputs = trade + New York clock time (decided 3 Dec, before any model result)
 extends: v2_base.yaml
 name: v2_logreg_trade
-feature_groups: [trade]
+feature_groups: [trade, clock]
 model:
   name: logreg

@@ -1,5 +1,6 @@
+# Step 6c: logreg, inputs = book + New York clock time (decided 3 Dec, before any model result)
 extends: v2_base.yaml
 name: v2_logreg_book
-feature_groups: [book]
+feature_groups: [book, clock]
 model:
   name: logreg

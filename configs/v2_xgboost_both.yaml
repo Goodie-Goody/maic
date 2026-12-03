@@ -1,5 +1,6 @@
+# Step 6c: xgboost, inputs = both + New York clock time (decided 3 Dec, before any model result)
 extends: v2_base.yaml
 name: v2_xgboost_both
-feature_groups: [trade, book]
+feature_groups: [trade, book, clock]
 model:
   name: xgboost

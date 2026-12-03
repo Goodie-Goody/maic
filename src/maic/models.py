@@ -14,12 +14,16 @@ import polars as pl
 def make_model(name: str, params: dict | None = None, seed: int = 42, pos_weight: float = 1.0):
     params = dict(params or {})
     if name == "logreg":
+        from sklearn.impute import SimpleImputer
         from sklearn.linear_model import LogisticRegression
         from sklearn.pipeline import make_pipeline
-        from sklearn.preprocessing import StandardScaler
+        from sklearn.preprocessing import QuantileTransformer
         lr = LogisticRegression(max_iter=params.pop("max_iter", 1000), class_weight="balanced",
                                 random_state=seed, **params)
-        return make_pipeline(StandardScaler(), lr)
+        # heavy-tailed inputs -> normal scores (fitted on training rows); missing -> 0 (the middle)
+        return make_pipeline(QuantileTransformer(output_distribution="normal", n_quantiles=1000,
+                                                 subsample=200_000, random_state=seed),
+                             SimpleImputer(strategy="constant", fill_value=0.0), lr)
     if name == "xgboost":
         from xgboost import XGBClassifier
         defaults = dict(n_estimators=300, max_depth=6, learning_rate=0.05, tree_method="hist",

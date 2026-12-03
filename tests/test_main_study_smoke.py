@@ -49,19 +49,23 @@ def test_main_study_runs_and_keeps_okx_locked(tmp_path):
     base = dict(assets=["binance.BTCUSDT", "okx.BTCUSDT"], data_root=store, results_dir=str(tmp_path / "res"),
                 features=fcfg, events=ecfg, model=ModelConfig(params={"n_estimators": 20, "max_depth": 2}),
                 split=SplitConfig(folds=[(iso(0), iso(8), iso(8), iso(12))], embargo_minutes=10),
-                baseline_rules=[["RV_300s", "above"], ["book_depth_10bps_min", "below"]])
+                baseline_rules=[["RV_300s", "above"], ["book_depth_10bps_min", "below"]],
+                baselines=["rule:RV_300s:above", "combined"])
 
     locked = run_experiment(ExperimentConfig(name="locked", **base))
     assert locked["venues"] == ["binance"] and not locked["holdout_unlocked"]
     fold = locked["folds"][0]
     assert "skipped" not in fold
-    assert {"rule:RV_300s:above", "rule:book_depth_10bps_min:below", "rule:combined"} <= set(fold)
+    assert {"model", "rule:RV_300s:above", "combined"} <= set(fold["scores"])
     assert any(c.startswith("book_") for c in locked["features"])
     pred = pl.read_parquet(tmp_path / "res" / "locked" / "fold_1" / "predictions.parquet")
     assert set(pred["asset"].unique()) == {"binance.BTCUSDT"}
 
     trade_only = run_experiment(ExperimentConfig(name="trade_only", feature_groups=["trade"], **base))
-    assert not any(c.startswith("book_") for c in trade_only["features"])
+    assert not any(c.startswith(("book_", "clock_")) for c in trade_only["features"])
+    clocked = run_experiment(ExperimentConfig(name="clocked", feature_groups=["book", "clock"], **base))
+    feats = clocked["features"]
+    assert {"clock_day_sin", "clock_sun"} <= set(feats) and not any(c.startswith("RV_") for c in feats)
 
     opened = run_experiment(ExperimentConfig(name="opened", unlock_holdout=True, **base))
     assert opened["venues"] == ["binance", "okx"]
