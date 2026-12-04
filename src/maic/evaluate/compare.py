@@ -41,8 +41,9 @@ class SortedScore:
         return float((gained * prec).sum() / pos)
 
 
-def day_blocks(times: pl.Series) -> np.ndarray:
-    d = times.dt.replace_time_zone(None).dt.truncate("1d").to_numpy()
+def day_blocks(times: pl.Series, block_minutes: int = 1440) -> np.ndarray:
+    """Block id per row: consecutive blocks of ``block_minutes`` (default one day)."""
+    d = times.dt.replace_time_zone(None).dt.truncate(f"{int(block_minutes)}m").to_numpy()
     return np.unique(d, return_inverse=True)[1]
 
 

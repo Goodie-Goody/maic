@@ -311,12 +311,20 @@ def run_experiment(cfg: ExperimentConfig | str | Path, df: pl.DataFrame | None =
                 inner, val = train, train
             X = lambda d: np.where(np.isfinite(v := d.select(cols).to_numpy().astype(np.float64)), v, np.nan)  # noqa: E731
             yin = inner[cfg.label_column].to_numpy()
-            pos = max(yin.sum(), 1)
-            model = make_model(cfg.model.name, cfg.model.params, cfg.model.seed,
-                               pos_weight=float((len(yin) - pos) / pos))
-            model.fit(X(inner), yin)
-            cut = fit_cut(model.predict_proba(X(val))[:, 1], val[cfg.label_column].to_numpy())
-            prob = model.predict_proba(X(test))[:, 1]
+            if cfg.model.name == "lstm":
+                # sequences per series, built from ALL minutes (also unlabelled ones) up to t
+                from maic.models_seq import LSTMModel
+                model = LSTMModel(cfg.model.params, cfg.model.seed).fit(inner, df, cols, cfg.label_column,
+                                                                    cfg.features.bar_seconds)
+                cut = fit_cut(model.predict_proba(val), val[cfg.label_column].to_numpy())
+                prob = model.predict_proba(test)
+            else:
+                pos = max(yin.sum(), 1)
+                model = make_model(cfg.model.name, cfg.model.params, cfg.model.seed,
+                                   pos_weight=float((len(yin) - pos) / pos))
+                model.fit(X(inner), yin)
+                cut = fit_cut(model.predict_proba(X(val))[:, 1], val[cfg.label_column].to_numpy())
+                prob = model.predict_proba(X(test))[:, 1]
             pred = prediction_table(test, yte, prob, cfg.model.name, fold.number)
             io.write_parquet(pred, io.join(out_dir, f"fold_{fold.number}", "predictions.parquet"))
             fr["model"] = classification_metrics(yte, prob, cut) | {"cut": cut}

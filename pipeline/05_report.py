@@ -41,7 +41,7 @@ from maic.evaluate.metrics import event_metrics_fast as event_metrics  # noqa: E
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 
 MODELS = [f"v2_{m}_{g}{it}" for it in ("", "_rel") for m in ("logreg", "xgboost")
-          for g in ("trade", "book", "both")]                 # runs that are missing are skipped
+          for g in ("trade", "book", "both")] + ["v2_lstm_both_rel"]   # runs that are missing are skipped
 KEY_BASELINES = ["clock", "depth_vs_threshold", "rule:RV_300s:above", "hmm"]
 PAIRED_BASELINES = ["depth_vs_threshold", "clock"]     # the two bars to beat (unscheduled / all rows)
 KEYS = ["time", "asset", "fold"]
@@ -108,7 +108,7 @@ def evaluate_group(task):
     e = e.filter(pl.col("asset").is_in(d["asset"].unique().to_list()))
     e_long = e.filter(pl.col("duration_s") >= 300)
     y = d["y_true"].cast(pl.Float64).to_numpy()
-    blocks = day_blocks(d["time"])
+    blocks = day_blocks(d["time"], G.get("block_minutes", 1440))
     base_rate = float(np.nanmean(y))
     rows, paired, budget = [], [], []
     for s in scorers:
@@ -154,6 +154,8 @@ def main():
     ap.add_argument("--models", nargs="*", default=None)
     ap.add_argument("--n-boot", type=int, default=100)
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--block-minutes", type=int, default=1440,
+                    help="bootstrap block length (default one day); 360 and 4320 for the sensitivity check")
     ap.add_argument("--out", default=str(ROOT / "docs" / "results" / "report"))
     args = ap.parse_args()
     cfg = load_config(args.config)
@@ -182,7 +184,8 @@ def main():
 
     groups = [("all series", None)] + [(v, ("venue", v)) for v in sorted(df["venue"].unique())] \
         + [(a, ("asset", a)) for a in sorted(assets)]
-    G.update(df=df, events=events, scorers=scorers, models=models, cuts=cuts, H=H, n_boot=args.n_boot)
+    G.update(df=df, events=events, scorers=scorers, models=models, cuts=cuts, H=H, n_boot=args.n_boot,
+             block_minutes=args.block_minutes)
     tasks = [(subset, g) for subset in ("all", "unscheduled") for g in groups]
     rows, paired, budget = [], [], []
     with ThreadPoolExecutor(args.workers) as ex:      # threads: polars and numpy release the GIL; fork + polars can hang

@@ -160,3 +160,38 @@ def test_full_report_runs(tmp_path, features):
     assert (tmp_path / "rep" / "report.md").read_text().startswith("# Models vs baselines")
     bu = pl.read_csv(tmp_path / "rep" / "budget.csv")
     assert set(bu["budget_pct"]) == {1.0, 2.0, 5.0} and bu["pct_time_in_warning"].max() < 6
+
+
+def test_lstm_windows_stay_inside_one_series_and_run(tmp_path, features):
+    import numpy as np
+    import pytest
+    pytest.importorskip("torch")
+    from maic.models_seq import SeqData
+    t0 = T0
+    a = pl.DataFrame({"time": [t0 + timedelta(minutes=i) for i in range(5)], "asset": "a", "x": [1.0, 2, 3, 4, 5]})
+    b = pl.DataFrame({"time": [t0 + timedelta(minutes=i) for i in (0, 1, 3)], "asset": "b", "x": [10.0, 20, 40]})
+    src = pl.concat([a, b]).with_columns(pl.col("time").dt.cast_time_unit("us"))
+    sd = SeqData(src, ["x"], window=3)
+    rows = pl.DataFrame({"time": [t0 + timedelta(minutes=1), t0 + timedelta(minutes=3)], "asset": ["b", "b"]}
+                        ).with_columns(pl.col("time").dt.cast_time_unit("us"))
+    w = sd.windows(sd.positions(rows))[:, :, 0]
+    assert np.isnan(w[0, 0]) and w[0, 1] == 10 and w[0, 2] == 20         # no values from series a
+    assert w[1, 0] == 20 and np.isnan(w[1, 1]) and w[1, 2] == 40          # the gap stays a gap
+    # end to end on the synthetic store
+    ev_cfg = EventConfig(measure="RV_300s", direction="above", quantile=0.95, lookback_minutes=120,
+                         min_duration_minutes=2, cooldown_minutes=30, horizon_minutes=15)
+    root = str(tmp_path / "store")
+    for asset in features["asset"].unique().to_list():
+        f = features.filter(pl.col("asset") == asset)
+        io.write_asset_table(f, root, "features", asset)
+        labels, events = build_event_labels(f, ev_cfg, bar_seconds=10, refresh_minutes=10)
+        io.write_asset_table(labels, root, "labels", asset)
+        io.write_parquet(events, io.join(root, "events", f"{asset}.parquet"))
+    iso = lambda h: (T0 + timedelta(hours=h)).isoformat()  # noqa: E731
+    res = run_experiment(ExperimentConfig(
+        name="lstm", assets=["BTCUSDT", "ETHUSDT", "SOLUSDT"], data_root=root, results_dir=str(tmp_path / "res"),
+        events=ev_cfg, split=SplitConfig(folds=[(iso(0), iso(7), iso(7), iso(12))], embargo_minutes=15),
+        feature_groups=["trade", "book", "clock", "relative"], validation_days=0,
+        model=ModelConfig(name="lstm", params={"window": 6, "hidden": 8, "epochs": 1, "neg_share": 0.5})))
+    m = res["folds"][0]["scores"]["model"]["all"]
+    assert m["n"] > 0 and m["pr_auc"] == m["pr_auc"]

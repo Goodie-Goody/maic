@@ -63,3 +63,10 @@ verdicts vs depth_vs_threshold, pooled:
 spread (mean and last) on SOL, Binance and Bybit: SOL's spread sits at one price tick, so in bps it
 drifts with SOL's price. The relative spread input (vs its past-week normal) passes. Not changed
 (frozen); reported, and a no-raw-spread sensitivity run can be added.
+
+## Planned checks after the freeze (not new iterations)
+
+* `v2_lstm_both_rel`: the LSTM planned since the start (Step 6c), on the frozen inputs as
+  30-minute sequences per series. Its settings are fixed in the config before it runs.
+* Block-length sensitivity: the paired verdicts recomputed with 6-hour and 3-day blocks
+  (`05_report.py --block-minutes 360 / 4320`), main target and buyer-side target.

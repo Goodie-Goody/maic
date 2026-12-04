@@ -56,3 +56,10 @@ def test_fast_event_metrics_equal_the_slow_ones():
         a, b = event_metrics(pred, ev, 30, thr, 0.0, 60), event_metrics_fast(pred, ev, 30, thr, 0.0, 60)
         for k in ("n_events", "events_detected", "n_warnings", "true_warnings", "lead_median_min"):
             assert a[k] == b[k] or (np.isnan(a[k]) and np.isnan(b[k])), (thr, k, a[k], b[k])
+
+
+def test_block_lengths():
+    t = pl.Series([datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=i) for i in range(3 * 1440)])
+    assert day_blocks(t).max() == 2
+    assert day_blocks(t, 360).max() == 11
+    assert day_blocks(t, 4320).max() == 0

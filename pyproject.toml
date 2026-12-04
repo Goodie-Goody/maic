@@ -19,6 +19,7 @@ dependencies = [
 gcs = ["google-cloud-storage"]
 dev = ["pytest"]
 viz = ["plotly"]
+seq = ["torch"]          # LSTM; on the VM install the CPU build: pip install torch --index-url https://download.pytorch.org/whl/cpu
 
 [tool.setuptools.packages.find]
 where = ["src"]

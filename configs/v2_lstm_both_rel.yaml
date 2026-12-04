@@ -1,0 +1,14 @@
+# Step 6c, the planned LSTM check (not a new iteration): the FROZEN inputs of
+# v2_xgboost_both_rel, as 30-minute sequences per series (B4 fixed).
+extends: v2_xgboost_both_rel.yaml
+name: v2_lstm_both_rel
+model:
+  name: lstm
+  params:
+    window: 30          # minutes of history per sample
+    hidden: 64
+    epochs: 3
+    batch_size: 512
+    lr: 0.001
+    neg_share: 0.15     # share of negative minutes used per epoch (all positives used)
+    threads: 8
