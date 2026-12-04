@@ -70,3 +70,13 @@ drifts with SOL's price. The relative spread input (vs its past-week normal) pas
   30-minute sequences per series. Its settings are fixed in the config before it runs.
 * Block-length sensitivity: the paired verdicts recomputed with 6-hour and 3-day blocks
   (`05_report.py --block-minutes 360 / 4320`), main target and buyer-side target.
+
+## LSTM and block-length check (4 Dec, docs/results/report*, docs/results/robust/bid_side/report_block*)
+
+* **LSTM** (frozen inputs, 30-minute per-series sequences): all rows 0.080 (3.5×), better than
+  depth_vs_threshold, unclear vs clock, far below XGBoost (0.150). Unscheduled 0.038 (2.4×):
+  **worse** than the state rule (-0.009 [-0.012, -0.005]). A sequence model adds nothing over the
+  "state vs normal" inputs: consistent with the state-first reading.
+* **Block length:** every verdict (main target and buyer-side target, all models) is identical with
+  6-hour, 1-day and 3-day blocks; only the interval widths change slightly. The buyer-side win holds
+  under all three (e.g. XGB +0.013 [+0.007, +0.020] with 3-day blocks).
