@@ -117,8 +117,8 @@ def test_hmm_baseline_survives_nan_and_inf():
     d["Kyle_lambda_300s"][::13] = 1e305                     # finite but overflows when squared
     df = pl.DataFrame({"time": [T0 + timedelta(minutes=i) for i in range(n)], "asset": ["a"] * n, **d}
                       ).with_columns(pl.col("time").dt.cast_time_unit("us"))
-    _, s_tr, s_te = hmm_score(df.head(4000), df.tail(1000), n_seeds=1, n_iter=5)
-    assert len(s_tr) == 4000 and np.isfinite(s_te).mean() > 0.5
+    used, s_tr, s_te = hmm_score(df.head(4000), df.tail(1000), n_seeds=1, n_iter=5, cut_days=0.5)
+    assert len(s_tr) == used.height == 721 and np.isfinite(s_te).mean() > 0.5
 
 
 def test_full_report_runs(tmp_path, features):
@@ -195,3 +195,17 @@ def test_lstm_windows_stay_inside_one_series_and_run(tmp_path, features):
         model=ModelConfig(name="lstm", params={"window": 6, "hidden": 8, "epochs": 1, "neg_share": 0.5})))
     m = res["folds"][0]["scores"]["model"]["all"]
     assert m["n"] > 0 and m["pr_auc"] == m["pr_auc"]
+
+
+def test_hmm_cut_rows_are_not_seen_in_fitting():
+    import numpy as np
+    from maic.baselines import hmm_score
+    rng = np.random.default_rng(1)
+    n = 30 * 1440
+    d = {c: rng.normal(size=n) for c in ["RV_300s", "OFI_300s", "Kyle_lambda_300s", "intensity_300s"]}
+    df = pl.DataFrame({"time": [T0 + timedelta(minutes=i) for i in range(n)], "asset": ["a"] * n, **d}
+                      ).with_columns(pl.col("time").dt.cast_time_unit("us"))
+    used, s_tr, s_te = hmm_score(df.head(25 * 1440), df.tail(5 * 1440), recent_days=20, cut_days=5,
+                                 n_seeds=1, n_iter=5)
+    assert used["time"].min() >= df["time"][20 * 1440 - 1]        # only the last 5 training days
+    assert len(s_tr) == used.height and np.isfinite(s_te).mean() > 0.9

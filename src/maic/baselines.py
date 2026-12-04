@@ -185,10 +185,13 @@ def recent_events_score(df: pl.DataFrame, events: pl.DataFrame, window_minutes: 
 
 
 def hmm_score(train: pl.DataFrame, test: pl.DataFrame, features=None, recent_days: float = 60,
-              n_seeds: int = 3, n_iter: int = 50) -> tuple[pl.DataFrame, np.ndarray, np.ndarray]:
-    """v1's HMM done causally: per series, fit on the last ``recent_days`` of
-    training data, then forward-filter (no look-ahead). Score = P(stress state).
-    Returns (training rows used, their scores, test scores)."""
+              n_seeds: int = 3, n_iter: int = 50, cut_days: float = 15) -> tuple[pl.DataFrame, np.ndarray, np.ndarray]:
+    """v1's HMM done causally: per series, fit on the last ``recent_days`` of training
+    data EXCEPT the final ``cut_days``, then forward-filter (no look-ahead).
+    Score = P(stress state). The warning cut is chosen on those final ``cut_days``,
+    which the HMM did not see (out-of-sample, like the models' validation month), so
+    the cut is not set on over-confident in-sample probabilities.
+    Returns (rows used for the cut, their scores, test scores)."""
     from maic.labels.hmm import HMM_FEATURES_V1, decode, fit_hmm
 
     features = list(features or HMM_FEATURES_V1)
@@ -198,13 +201,18 @@ def hmm_score(train: pl.DataFrame, test: pl.DataFrame, features=None, recent_day
         a_tr = train.filter(pl.col("asset") == asset).sort("time")
         if a_tr.height == 0:
             continue
-        a_tr = a_tr.filter(pl.col("time") >= a_tr["time"].max() - timedelta(days=recent_days))
-        finite = a_tr.select(pl.all_horizontal([pl.col(c).cast(pl.Float64).is_finite() for c in features]))
-        if int(finite.to_series().fill_null(False).sum()) < 1000:
+        t_end = a_tr["time"].max()
+        a_tr = a_tr.filter(pl.col("time") >= t_end - timedelta(days=recent_days))
+        # short histories (tests, first fold): hold out at most a quarter of the window
+        hold = min(timedelta(days=cut_days), (t_end - a_tr["time"].min()) / 4)
+        fit_part = a_tr.filter(pl.col("time") < t_end - hold)
+        cut_part = a_tr.filter(pl.col("time") >= t_end - hold)
+        finite = fit_part.select(pl.all_horizontal([pl.col(c).cast(pl.Float64).is_finite() for c in features]))
+        if int(finite.to_series().fill_null(False).sum()) < 1000 or cut_part.height == 0:
             continue
-        fitted = fit_hmm(a_tr, features, n_seeds=n_seeds, n_iter=n_iter)
-        tr_parts.append(a_tr)
-        s_tr.append(decode(fitted, a_tr, "filter")["p_stress"].fill_null(np.nan).to_numpy())
+        fitted = fit_hmm(fit_part, features, n_seeds=n_seeds, n_iter=n_iter)
+        tr_parts.append(cut_part)
+        s_tr.append(decode(fitted, cut_part, "filter")["p_stress"].fill_null(np.nan).to_numpy())
         mask = (test["asset"] == asset).to_numpy()
         a_te = test.filter(pl.col("asset") == asset)
         order = np.argsort(a_te["time"].to_numpy(), kind="stable")

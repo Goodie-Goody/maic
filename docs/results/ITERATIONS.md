@@ -89,7 +89,7 @@ An outside review of the code raised six points. Checked against the code:
 |---|---|---|
 | LSTM grid index used floor division | fixed (rounding) | none: bar times are exact minutes |
 | depth-change inputs assumed 1 row = 1 minute | fixed (shift in bars) | none for 1-minute bars (all runs); tests with 10 s bars would have had empty columns |
-| HMM warning cut chosen on in-sample filtered scores | **valid, not changed** (frozen baseline) | PR-AUC and same-alarm-budget results unaffected; the HMM's own-cut event metrics may be slightly distorted. Stated as a limitation. |
+| HMM warning cut chosen on in-sample filtered scores | **fixed** (4 Dec, during the full rerun) | Each series' HMM is now fitted on its last 60 training days minus the final 15; the cut is chosen on those 15 unseen days, like the models' validation month. A fairer competitor, not a change to our models. Takes effect in `rerun_frozen.sh`. |
 | report used hard-coded 0 min / 60 s | fixed (reads the config) | none (the config has the same values) |
 | metrics.json skipped when results are on GCS | fixed | none (results are local) |
 | false alarms per day divided by calendar days, not evaluated minutes | **fixed** | false alarms per day were ~5–10% too low on unscheduled rows (and slightly low where gaps exist); recomputed in the next report run |
