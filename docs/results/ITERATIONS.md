@@ -29,3 +29,10 @@ Reading: the forecastable part of liquidity stress is (1) scheduled timing and (
 state of the book relative to its own recent normal. Machine learning captures both and wins
 overall, but beyond the scheduled times it does not add significantly to the one-line state rule
 (consistent with Jeon 2026, "state first"). Trade (order-flow) inputs add little.
+
+## Freeze (4 Dec 00:06, decision A)
+
+No more iterations on the development folds. Frozen and carried forward:
+`v2_xgboost_both_rel`, `v2_logreg_both_rel`, plus the baselines depth_vs_threshold, clock,
+RV rule (and HMM in the main study). Next, with the frozen settings only: robustness targets
+(`configs/robust/`), LSTM check, then the OKX lock box once.
