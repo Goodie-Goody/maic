@@ -1,0 +1,32 @@
+{
+  "binance.BTCUSDT": {
+    "median_one_side_2bps_usdt": 2155171.5481693,
+    "days": 95,
+    "seconds": 8133770
+  },
+  "binance.ETHUSDT": {
+    "median_one_side_2bps_usdt": 500536.49178099993,
+    "days": 95,
+    "seconds": 8130574
+  },
+  "binance.SOLUSDT": {
+    "median_one_side_2bps_usdt": 168621.21785999998,
+    "days": 95,
+    "seconds": 8131427
+  },
+  "bybit.BTCUSDT": {
+    "median_one_side_2bps_usdt": 492438.07275680004,
+    "days": 95,
+    "seconds": 7979306
+  },
+  "bybit.ETHUSDT": {
+    "median_one_side_2bps_usdt": 106199.56896840001,
+    "days": 95,
+    "seconds": 7980005
+  },
+  "bybit.SOLUSDT": {
+    "median_one_side_2bps_usdt": 37953.09753,
+    "days": 95,
+    "seconds": 7980931
+  }
+}
