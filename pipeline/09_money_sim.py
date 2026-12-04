@@ -197,7 +197,7 @@ def main():
         events = events.filter(~pl.col("start_censored"))
     events = events.with_columns(pl.col("start").dt.cast_time_unit("us"))
     H = cfg.events.horizon_minutes
-    pol = build_warnings(df, cuts, scorers, events, H, cfg.warning_min_minutes, cfg.seed)
+    pol = build_warnings(df, cuts, scorers, events, H, cfg.warning_min_minutes, cfg.model.seed)
     print(f"[warn] {len(pol)} warning policies built ({time.time() - t0:.0f}s)", flush=True)
 
     # 2. order sizes from months before the first test month (fixed for the whole test)
@@ -216,7 +216,7 @@ def main():
     all_rows, fit_rows = [], []
     for a in assets:
         ta = time.time()
-        orders = make_orders(a, windows, args.every_minutes, cfg.seed)
+        orders = make_orders(a, windows, args.every_minutes, cfg.model.seed)
         st = slice_table(orders)
         photos = photos_at(cfg, a, st["t"], args.threads)
         arr_min = orders["arrival"].dt.truncate("1m")
@@ -252,7 +252,7 @@ def main():
     pairs = [(m, "State rule") for m in MODELS.values()] + \
         [(f"{m} @{p:g}%", f"State rule @{p:g}%") for m in MODELS.values() for p in BUDGETS] + \
         [("XGBoost", "Random (placebo)")]
-    summ = summarise(orders_all, pairs, args.n_boot, cfg.seed)
+    summ = summarise(orders_all, pairs, args.n_boot, cfg.model.seed)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     summ.write_csv(out / "summary.csv")
