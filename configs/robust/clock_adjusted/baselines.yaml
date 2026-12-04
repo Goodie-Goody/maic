@@ -1,0 +1,8 @@
+# Robustness target 'clock_adjusted' (frozen 4 Dec): baselines
+extends: ../../v2_base.yaml
+name: v2r_clock_adjusted_baselines
+labels_dir: labels_clock_adjusted
+events_dir: events_clock_adjusted
+model:
+  name: none
+baselines: [base_rate, clock, rule:RV_300s:above, depth_vs_threshold]

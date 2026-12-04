@@ -96,3 +96,14 @@ def test_relative_features_are_past_only_and_per_series():
     assert abs(a["relbook_depth_vs_line"][0] - np.log(2)) < 1e-9
     assert a["relbook_depth_chg_5m"][-1] < -4 and a["relbook_depth_chg_5m"][3] is None
     assert abs(a["reltrade_RV_300s"][5000]) < 1e-9
+
+
+def test_depth_vs_line_input_uses_the_main_line_when_given():
+    import numpy as np
+    from maic.experiment import add_relative_features
+    t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    df = pl.DataFrame({"time": [t0 + timedelta(minutes=i) for i in range(10)], "asset": "a",
+                       "book_depth_2bps_min": np.full(10, 100.0), "threshold": np.full(10, 1.0),
+                       "feature_line": np.full(10, 50.0)}).with_columns(pl.col("time").dt.cast_time_unit("us"))
+    out = add_relative_features(df, {"book"})
+    assert abs(out["relbook_depth_vs_line"][0] - np.log(2)) < 1e-12      # 100 / 50, not 100 / 1

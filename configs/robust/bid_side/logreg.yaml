@@ -1,0 +1,7 @@
+# Robustness target 'bid_side' (frozen 4 Dec): the frozen logreg both_rel model, retrained on this target
+extends: ../../v2_logreg_both_rel.yaml
+name: v2r_bid_side_logreg_both_rel
+labels_dir: labels_bid_side
+events_dir: events_bid_side
+events:
+  measure: bid_depth_2bps_min

@@ -32,7 +32,7 @@ from maic.features.build import model_feature_columns
 from maic.models import make_model, prediction_table
 from maic.splits import make_folds, split
 
-LABEL_SIDE_COLUMNS = {"measure", "threshold", "in_event", "target", "regime", "p_stress", "fold"}
+LABEL_SIDE_COLUMNS = {"measure", "threshold", "feature_line", "in_event", "target", "regime", "p_stress", "fold"}
 
 
 def fix_known_feature_issues(f: pl.DataFrame) -> pl.DataFrame:
@@ -69,6 +69,12 @@ def load_dataset(cfg: ExperimentConfig, columns: list[str] | None = None) -> pl.
             f = f.with_columns(pl.lit(asset.split(".")[0]).alias("venue"))
         lab = io.read_asset_table(cfg.data_root, cfg.labels_dir, asset)
         lab = lab.select(["time", "asset"] + [c for c in lab.columns if c in LABEL_SIDE_COLUMNS])
+        if "relative" in cfg.feature_groups and cfg.labels_dir != cfg.feature_line_labels_dir:
+            # robustness targets: the model's INPUTS stay those of the main study, so the
+            # "depth vs its stress line" input uses the MAIN target's line
+            main = io.read_asset_table(cfg.data_root, cfg.feature_line_labels_dir, asset)
+            lab = lab.join(main.select("time", "asset", pl.col("threshold").alias("feature_line")),
+                           on=["asset", "time"], how="left")
         frames.append(f.join(lab, on=["asset", "time"], how="inner"))
     df = pl.concat(frames, how="diagonal_relaxed").sort("asset", "time")
     # Coin identity is a feature; venue identity is NOT (the held-out venue
@@ -111,6 +117,7 @@ def add_clock_features(df: pl.DataFrame) -> pl.DataFrame:
                            pl.Series("clock_sun", (wd == 6).astype(np.int8)))
 
 
+FEATURE_LINE_MEASURE = "book_depth_2bps_min"   # inputs are fixed, whatever the target
 REL_BOOK = ["book_depth_1bps_min", "book_depth_2bps_min", "book_depth_5bps_min", "book_depth_2bps_mean",
             "book_spread_bps_mean"]
 REL_TRADE = ["RV_60s", "RV_300s", "intensity_300s", "volume", "ILLIQ_300s"]
@@ -144,8 +151,9 @@ def add_relative_features(df: pl.DataFrame, groups: set[str], measure: str = "bo
         exprs.append((lg[c] - base).alias(prefix + c.removeprefix("book_")))
     if "book" in groups and measure in df.columns:
         ld = pl.when(pl.col(measure) > 0).then(pl.col(measure).log()).otherwise(None)
-        if "threshold" in df.columns:
-            exprs.append(pl.when(pl.col("threshold") > 0).then(ld - pl.col("threshold").log())
+        line = "feature_line" if "feature_line" in df.columns else "threshold"
+        if line in df.columns:
+            exprs.append(pl.when(pl.col(line) > 0).then(ld - pl.col(line).log())
                          .otherwise(None).alias("relbook_depth_vs_line"))
         for k in (5, 15):
             past = ld.shift(k).over("asset")
@@ -253,7 +261,7 @@ def run_experiment(cfg: ExperimentConfig | str | Path, df: pl.DataFrame | None =
     if "clock" in cfg.feature_groups:
         df = add_clock_features(df)
     if "relative" in cfg.feature_groups:
-        df = add_relative_features(df, set(cfg.feature_groups), cfg.events.measure)
+        df = add_relative_features(df, set(cfg.feature_groups), FEATURE_LINE_MEASURE)
     events = load_events(cfg)
     if events is not None:
         events = events.filter(pl.col("asset").is_in(df["asset"].unique().to_list()))

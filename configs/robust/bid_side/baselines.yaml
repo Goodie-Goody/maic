@@ -1,0 +1,10 @@
+# Robustness target 'bid_side' (frozen 4 Dec): baselines
+extends: ../../v2_base.yaml
+name: v2r_bid_side_baselines
+labels_dir: labels_bid_side
+events_dir: events_bid_side
+events:
+  measure: bid_depth_2bps_min
+model:
+  name: none
+baselines: [base_rate, clock, rule:RV_300s:above, depth_vs_threshold]

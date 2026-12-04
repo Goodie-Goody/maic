@@ -1,0 +1,10 @@
+# Robustness target 'severe_duration' (frozen 4 Dec): baselines
+extends: ../../v2_base.yaml
+name: v2r_severe_duration_baselines
+labels_dir: labels_severe_duration
+events_dir: events_severe_duration
+events:
+  min_duration_minutes: 5
+model:
+  name: none
+baselines: [base_rate, clock, rule:RV_300s:above, depth_vs_threshold]

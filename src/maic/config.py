@@ -76,6 +76,7 @@ class ExperimentConfig:
     features_dir: str = "features"
     labels_dir: str = "labels"
     events_dir: str = "events"
+    feature_line_labels_dir: str = "labels"   # whose stress line the "depth vs line" input uses
     results_dir: str = "results"
     label_column: str = "target"         # column in the labels table to predict
     feature_columns: list[str] | None = None   # None = all numeric features except banned ones
