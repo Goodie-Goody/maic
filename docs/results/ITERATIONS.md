@@ -36,3 +36,30 @@ No more iterations on the development folds. Frozen and carried forward:
 `v2_xgboost_both_rel`, `v2_logreg_both_rel`, plus the baselines depth_vs_threshold, clock,
 RV rule (and HMM in the main study). Next, with the frozen settings only: robustness targets
 (`configs/robust/`), LSTM check, then the OKX lock box once.
+
+## Robustness of the frozen setup (4 Dec, docs/results/robust/)
+
+Frozen models retrained on each robustness target (same inputs, same settings); paired PR-AUC
+verdicts vs depth_vs_threshold, pooled:
+
+| Target | All rows: XGB / logreg | Unscheduled: XGB / logreg |
+|---|---|---|
+| main (for reference) | better / better | unclear / unclear |
+| severe_duration (>= 5 min) | better / unclear | unclear / unclear |
+| severe_depth (0.5% line) | better / unclear | unclear / unclear |
+| bid_side (buyers vanish) | better / better | **better / better** (every venue; 7-8 of 6 series better) |
+| clock_adjusted | better / unclear | unclear / unclear |
+
+* The main pattern holds on every target: models win overall (scheduled timing + state), tie the
+  state rule off-schedule.
+* **Exception: buyer-side stress.** Off-schedule both models beat the state rule clearly
+  (XGB +0.013 [+0.008, +0.020], logreg +0.015 [+0.012, +0.020]) on Binance and Bybit and on
+  nearly every series: when buyers vanish, the trade inputs carry warning the book state lacks.
+* At the same alarm budget (1% of time) the state rule still catches more events on every target.
+
+## Stationarity (docs/results/stationarity.md)
+
+314 of 318 input-series ADF tests pass (p < 0.05) on the full sample. The 4 failures are the raw
+spread (mean and last) on SOL, Binance and Bybit: SOL's spread sits at one price tick, so in bps it
+drifts with SOL's price. The relative spread input (vs its past-week normal) passes. Not changed
+(frozen); reported, and a no-raw-spread sensitivity run can be added.
