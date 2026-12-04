@@ -1,6 +1,7 @@
 # Money simulation: design (fixed BEFORE it runs)
 
-Status: DRAFT for approval, 4 Dec 2026. Once approved, this file and its config are frozen;
+Status: APPROVED 4 Dec 2026 (creative lead: sizes 25/50/100%, 30 min in 6 slices, execute the rest now).
+This file and its config are now frozen;
 any later change is logged in `ITERATIONS.md` with the reason.
 
 ## Question
@@ -77,9 +78,8 @@ Depth bands, not the full order ladder (costs between bands are interpolated); n
 our own trades; no latency or queue position; market orders only; Bybit BTC/ETH book reach limits
 order size.
 
-## Decisions for the creative lead (defaults above)
+## Decisions (approved 4 Dec 2026)
 
-1. Order sizes: 25% / 50% / 100% of median 2 bps depth?
-2. Execution window 30 minutes, 6 slices?
-3. Reaction to a warning: "execute the rest now" (alternative: "pause until the warning ends",
-   which suits orders with no deadline).
+1. Order sizes: 25%, 50% and 100% of the median one-side depth within 2 bps (training months).
+2. Execution window: 30 minutes, 6 slices.
+3. Reaction to a warning: execute everything that is left at once.
