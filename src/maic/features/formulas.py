@@ -2,7 +2,7 @@
 
 Each function takes already-aggregated inputs for ONE window and returns one
 number. ``maic.features.build`` computes the same quantities vectorised with
-polars; ``tests/test_feature_parity.py`` checks the two agree, and the live
+polars; ``tests/test_features.py::test_vectorised_features_match_formulas`` checks the two agree, and the live
 inference system uses these functions directly.
 
 Definitions (these are what the paper must say -- bug B7):

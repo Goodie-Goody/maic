@@ -28,7 +28,7 @@ class SeqData:
         for asset in sorted(source["asset"].unique().to_list()):
             a = source.filter(pl.col("asset") == asset).sort("time")
             t = a["time"].dt.replace_time_zone(None).dt.cast_time_unit("us").to_numpy()
-            idx = ((t - t[0]) // np.timedelta64(bar_seconds, "s")).astype(np.int64)
+            idx = np.round((t - t[0]) / np.timedelta64(bar_seconds, "s")).astype(np.int64)   # robust to jitter
             grid = np.full((idx[-1] + 1 + window - 1, len(cols)), np.nan, np.float32)
             grid[idx + window - 1] = a.select(cols).cast(pl.Float32).to_numpy()
             self.offset[asset], self.t0[asset] = pos + window - 1, t[0]
@@ -45,7 +45,7 @@ class SeqData:
         for asset in np.unique(assets):
             m = assets == asset
             if asset in self.offset:
-                out[m] = self.offset[asset] + ((t[m] - self.t0[asset]) // np.timedelta64(self.bar, "s"))
+                out[m] = self.offset[asset] + np.round((t[m] - self.t0[asset]) / np.timedelta64(self.bar, "s")).astype(np.int64)
         return out
 
     def windows(self, pos: np.ndarray) -> np.ndarray:

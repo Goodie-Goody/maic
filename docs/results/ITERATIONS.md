@@ -80,3 +80,19 @@ drifts with SOL's price. The relative spread input (vs its past-week normal) pas
 * **Block length:** every verdict (main target and buyer-side target, all models) is identical with
   6-hour, 1-day and 3-day blocks; only the interval widths change slightly. The buyer-side win holds
   under all three (e.g. XGB +0.013 [+0.007, +0.020] with 3-day blocks).
+
+## External code review (4 Dec) and what changed
+
+An outside review of the code raised six points. Checked against the code:
+
+| Point | Verdict | Effect on published numbers |
+|---|---|---|
+| LSTM grid index used floor division | fixed (rounding) | none: bar times are exact minutes |
+| depth-change inputs assumed 1 row = 1 minute | fixed (shift in bars) | none for 1-minute bars (all runs); tests with 10 s bars would have had empty columns |
+| HMM warning cut chosen on in-sample filtered scores | **valid, not changed** (frozen baseline) | PR-AUC and same-alarm-budget results unaffected; the HMM's own-cut event metrics may be slightly distorted. Stated as a limitation. |
+| report used hard-coded 0 min / 60 s | fixed (reads the config) | none (the config has the same values) |
+| metrics.json skipped when results are on GCS | fixed | none (results are local) |
+| false alarms per day divided by calendar days, not evaluated minutes | **fixed** | false alarms per day were ~5–10% too low on unscheduled rows (and slightly low where gaps exist); recomputed in the next report run |
+
+Also: the event-matching code now has one implementation (the fast one; the slow one is kept only
+as a test reference), and a per-row Python callback in the report was replaced.

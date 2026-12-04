@@ -130,7 +130,8 @@ def _rolling_mean_by(expr: pl.Expr, window: str, min_n: int) -> pl.Expr:
         return expr.rolling_mean_by("time", window_size=window, min_periods=min_n, closed="left")
 
 
-def add_relative_features(df: pl.DataFrame, groups: set[str], measure: str = "book_depth_2bps_min") -> pl.DataFrame:
+def add_relative_features(df: pl.DataFrame, groups: set[str], measure: str = "book_depth_2bps_min",
+                          bar_seconds: int = 60) -> pl.DataFrame:
     """Each input compared with ITS OWN recent normal (past only), so the model
     sees "unusually thin / busy for this series right now" instead of raw
     dollars that mean different things per coin and per month:
@@ -156,8 +157,9 @@ def add_relative_features(df: pl.DataFrame, groups: set[str], measure: str = "bo
             exprs.append(pl.when(pl.col(line) > 0).then(ld - pl.col(line).log())
                          .otherwise(None).alias("relbook_depth_vs_line"))
         for k in (5, 15):
-            past = ld.shift(k).over("asset")
-            gap_ok = (pl.col("time") - pl.col("time").shift(k).over("asset")) == pl.duration(minutes=k)
+            nb = max(1, int(round(k * 60 / bar_seconds)))            # k minutes in bars
+            past = ld.shift(nb).over("asset")
+            gap_ok = (pl.col("time") - pl.col("time").shift(nb).over("asset")) == pl.duration(minutes=k)
             exprs.append(pl.when(gap_ok).then(ld - past).otherwise(None).alias(f"relbook_depth_chg_{k}m"))
     return df.with_columns(exprs)
 
@@ -261,7 +263,7 @@ def run_experiment(cfg: ExperimentConfig | str | Path, df: pl.DataFrame | None =
     if "clock" in cfg.feature_groups:
         df = add_clock_features(df)
     if "relative" in cfg.feature_groups:
-        df = add_relative_features(df, set(cfg.feature_groups), FEATURE_LINE_MEASURE)
+        df = add_relative_features(df, set(cfg.feature_groups), FEATURE_LINE_MEASURE, cfg.features.bar_seconds)
     events = load_events(cfg)
     if events is not None:
         events = events.filter(pl.col("asset").is_in(df["asset"].unique().to_list()))
@@ -353,8 +355,6 @@ def run_experiment(cfg: ExperimentConfig | str | Path, df: pl.DataFrame | None =
         io.write_parquet(table, io.join(out_dir, f"fold_{fold.number}", "scores.parquet"))
         results["folds"].append(fr)
 
-    if not io._is_gcs(out_dir):
-        Path(out_dir).mkdir(parents=True, exist_ok=True)
-        Path(out_dir, "metrics.json").write_text(json.dumps(results, indent=2, default=str))
-        Path(out_dir, "config.yaml").write_text(yaml.safe_dump(cfg.to_dict(), sort_keys=False))
+    io.write_bytes(json.dumps(results, indent=2, default=str).encode(), io.join(out_dir, "metrics.json"))
+    io.write_bytes(yaml.safe_dump(cfg.to_dict(), sort_keys=False).encode(), io.join(out_dir, "config.yaml"))
     return results

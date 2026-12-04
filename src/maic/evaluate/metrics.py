@@ -65,6 +65,12 @@ def lead_time(pred: pl.DataFrame, asset: str, reference_time, lookback_minutes: 
 
 def event_metrics(pred: pl.DataFrame, events: pl.DataFrame, horizon_minutes: float,
                   threshold: float, min_minutes: float = 0.0, bar_seconds: int | None = None) -> dict:
+    """Event-level metrics (fast implementation; see ``event_metrics_reference``)."""
+    return event_metrics_fast(pred, events, horizon_minutes, threshold, min_minutes, bar_seconds)
+
+
+def event_metrics_reference(pred: pl.DataFrame, events: pl.DataFrame, horizon_minutes: float,
+                  threshold: float, min_minutes: float = 0.0, bar_seconds: int | None = None) -> dict:
     """Event-level skill: did a warning fire within ``horizon`` before each event start,
     and how many warnings were followed by an event?"""
     bar_seconds = bar_seconds or infer_bar_seconds(pred)
@@ -85,7 +91,8 @@ def event_metrics(pred: pl.DataFrame, events: pl.DataFrame, horizon_minutes: flo
         nxt = ev.filter((pl.col("asset") == f["asset"]) & (pl.col("start") > f["fire_time"])
                         & (pl.col("start") <= f["fire_time"] + h))
         true_alerts += int(nxt.height > 0)
-    days = float(span.select(((pl.col("t1") - pl.col("t0")).dt.total_seconds() / 86400).sum()).item())
+    # exposure = minutes actually evaluated (gaps and removed scheduled windows do not count)
+    days = pred.height * bar_seconds / 86400
     leads_a = np.array(leads)
     return {
         "n_events": int(ev.height), "events_detected": detected,
@@ -128,7 +135,8 @@ def event_metrics_fast(pred: pl.DataFrame, events: pl.DataFrame, horizon_minutes
             okj = j < len(s)
             okj[okj] &= s[j[okj]] <= f[okj] + h
             true_alerts += int(okj.sum())
-    days = float(span.select(((pl.col("t1") - pl.col("t0")).dt.total_seconds() / 86400).sum()).item())
+    # exposure = minutes actually evaluated (gaps and removed scheduled windows do not count)
+    days = pred.height * bar_seconds / 86400
     leads_a = np.array(leads)
     return {
         "n_events": int(ev.height), "events_detected": detected,

@@ -107,3 +107,16 @@ def test_depth_vs_line_input_uses_the_main_line_when_given():
                        "feature_line": np.full(10, 50.0)}).with_columns(pl.col("time").dt.cast_time_unit("us"))
     out = add_relative_features(df, {"book"})
     assert abs(out["relbook_depth_vs_line"][0] - np.log(2)) < 1e-12      # 100 / 50, not 100 / 1
+
+
+def test_depth_change_inputs_work_with_10_second_bars():
+    import numpy as np
+    from maic.experiment import add_relative_features
+    t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    n = 200
+    df = pl.DataFrame({"time": [t0 + timedelta(seconds=10 * i) for i in range(n)], "asset": "a",
+                       "book_depth_2bps_min": np.exp(np.arange(n) / 100.0), "threshold": np.ones(n)}
+                      ).with_columns(pl.col("time").dt.cast_time_unit("us"))
+    out = add_relative_features(df, {"book"}, bar_seconds=10)
+    chg = out["relbook_depth_chg_5m"]
+    assert chg.null_count() == 30 and abs(chg[100] - 0.30) < 1e-9          # 5 min = 30 bars of 10 s

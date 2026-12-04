@@ -38,7 +38,8 @@ def test_paired_difference_finds_the_better_score():
 
 
 def test_fast_event_metrics_equal_the_slow_ones():
-    from maic.evaluate.metrics import event_metrics, event_metrics_fast
+    from maic.evaluate.metrics import event_metrics_fast
+    from maic.evaluate.metrics import event_metrics_reference as event_metrics
     rng = np.random.default_rng(5)
     t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
     rows = []

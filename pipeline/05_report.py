@@ -63,7 +63,9 @@ def load_run(rdir: Path, rename_model: str | None = None) -> tuple[pl.DataFrame,
 
 
 def warn_column(df: pl.DataFrame, scorer: str, cuts: dict) -> pl.Series:
-    cut = df["fold"].map_elements(lambda f: cuts.get((scorer, f), float("inf")), return_dtype=pl.Float64)
+    folds = df["fold"].unique().to_list()
+    cut = df["fold"].replace_strict({f: cuts.get((scorer, f), float("inf")) for f in folds},
+                                    return_dtype=pl.Float64)
     return (df[scorer].fill_nan(None) >= cut).fill_null(False).cast(pl.Float64)
 
 
@@ -71,12 +73,12 @@ def events_block(df, scorer, cuts, ev, ev_long, horizon) -> dict:
     pred = df.select("time", "asset").with_columns(warn_column(df, scorer, cuts).alias("prob"))
     out = {}
     if ev.height:
-        m = event_metrics(pred, ev, horizon, 0.5, 0.0, 60)
+        m = event_metrics(pred, ev, horizon, 0.5, G['min_minutes'], G['bar_seconds'])
         out |= {"n_events": m["n_events"], "event_recall": m["event_recall"],
                 "warning_precision": m["warning_precision"], "false_alarms_per_series_day": m["false_alarms_per_day"],
                 "pct_time_in_warning": m["pct_time_in_warning"], "lead_median_min": m["lead_median_min"]}
     if ev_long.height:
-        ml = event_metrics(pred, ev_long, horizon, 0.5, 0.0, 60)
+        ml = event_metrics(pred, ev_long, horizon, 0.5, G['min_minutes'], G['bar_seconds'])
         out |= {"n_long_events": ml["n_events"], "long_event_recall": ml["event_recall"]}
     return out
 
@@ -125,8 +127,8 @@ def evaluate_group(task):
         rows.append(r)
         for pct in BUDGETS:
             pred = d.select("time", "asset").with_columns(budget_warn(d, s, pct).alias("prob"))
-            m = event_metrics(pred, e, H, 0.5, 0.0, 60) if e.height else {}
-            ml = event_metrics(pred, e_long, H, 0.5, 0.0, 60) if e_long.height else {}
+            m = event_metrics(pred, e, H, 0.5, G['min_minutes'], G['bar_seconds']) if e.height else {}
+            ml = event_metrics(pred, e_long, H, 0.5, G['min_minutes'], G['bar_seconds']) if e_long.height else {}
             budget.append({"subset": subset, "group": gname, "scorer": s, "budget_pct": pct,
                            "pct_time_in_warning": round(float(pred["prob"].mean() * 100), 2),
                            "event_recall": round(m.get("event_recall", np.nan), 3),
@@ -185,7 +187,8 @@ def main():
     groups = [("all series", None)] + [(v, ("venue", v)) for v in sorted(df["venue"].unique())] \
         + [(a, ("asset", a)) for a in sorted(assets)]
     G.update(df=df, events=events, scorers=scorers, models=models, cuts=cuts, H=H, n_boot=args.n_boot,
-             block_minutes=args.block_minutes)
+             block_minutes=args.block_minutes, min_minutes=cfg.warning_min_minutes,
+             bar_seconds=cfg.features.bar_seconds)
     tasks = [(subset, g) for subset in ("all", "unscheduled") for g in groups]
     rows, paired, budget = [], [], []
     with ThreadPoolExecutor(args.workers) as ex:      # threads: polars and numpy release the GIL; fork + polars can hang
