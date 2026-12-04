@@ -14,6 +14,7 @@ PR-AUC with 95% CI from a 1-day block bootstrap. Paired = same rows, same resamp
 | v2_xgboost_both | 3228124 | 1.0 | 0.0231 | 0.0952 | 0.0848 | 0.1074 | 4.12 | 0.7081 | 2486 | 0.325 | 0.079 | 8.123 | 3.521 | 22.0 | 509 | 0.415 |
 | v2_xgboost_book | 3228124 | 1.0 | 0.0231 | 0.0944 | 0.0838 | 0.1061 | 4.09 | 0.6929 | 2486 | 0.274 | 0.071 | 8.487 | 3.681 | 23.0 | 509 | 0.308 |
 | clock | 3228124 | 1.0 | 0.0231 | 0.0875 | 0.0789 | 0.0996 | 3.79 | 0.7015 | 2486 | 0.168 | 0.089 | 1.679 | 3.648 | 25.0 | 509 | 0.224 |
+| v2_lstm_both_rel | 3228124 | 1.0 | 0.0231 | 0.08 | 0.0732 | 0.0866 | 3.46 | 0.7376 | 2486 | 0.406 | 0.084 | 8.088 | 4.143 | 18.0 | 509 | 0.422 |
 | v2_logreg_both_rel | 3228124 | 1.0 | 0.0231 | 0.0659 | 0.059 | 0.072 | 2.85 | 0.7521 | 2486 | 0.713 | 0.072 | 24.268 | 7.198 | 18.0 | 509 | 0.737 |
 | v2_logreg_book_rel | 3228124 | 1.0 | 0.0231 | 0.064 | 0.0579 | 0.0688 | 2.77 | 0.7458 | 2486 | 0.728 | 0.068 | 28.955 | 7.228 | 20.0 | 509 | 0.752 |
 | depth_vs_threshold | 3228124 | 0.997 | 0.0231 | 0.0626 | 0.057 | 0.0675 | 2.71 | 0.7189 | 2486 | 0.849 | 0.067 | 36.965 | 6.478 | 21.0 | 509 | 0.88 |
@@ -52,6 +53,8 @@ PR-AUC with 95% CI from a 1-day block bootstrap. Paired = same rows, same resamp
 | v2_xgboost_book_rel | clock | 0.1405 | 0.0875 | 0.053 | 0.0441 | 0.0616 | 1.0 | better |
 | v2_xgboost_both_rel | depth_vs_threshold | 0.1497 | 0.0626 | 0.0871 | 0.0751 | 0.1047 | 1.0 | better |
 | v2_xgboost_both_rel | clock | 0.1497 | 0.0875 | 0.0622 | 0.0535 | 0.0721 | 1.0 | better |
+| v2_lstm_both_rel | depth_vs_threshold | 0.0801 | 0.0626 | 0.0176 | 0.0121 | 0.0243 | 1.0 | better |
+| v2_lstm_both_rel | clock | 0.08 | 0.0875 | -0.0075 | -0.0169 | 0.0008 | 0.08 | unclear |
 
 ### verdicts by venue and series (all rows): model vs depth_vs_threshold
 
@@ -69,6 +72,7 @@ PR-AUC with 95% CI from a 1-day block bootstrap. Paired = same rows, same resamp
 | v2_xgboost_trade_rel | better | better | unclear | better | better | unclear | unclear | better |
 | v2_xgboost_book_rel | better | better | better | better | better | better | better | better |
 | v2_xgboost_both_rel | better | better | better | better | better | better | better | better |
+| v2_lstm_both_rel | better | better | unclear | unclear | better | unclear | unclear | better |
 
 ### same alarm budget, all rows, all series (events caught / warning precision / false alarms per series-day)
 
@@ -86,6 +90,7 @@ PR-AUC with 95% CI from a 1-day block bootstrap. Paired = same rows, same resamp
 | v2_xgboost_trade_rel | 0.22 / 0.184 / 1.9 | 0.31 / 0.116 / 4.5 | 0.44 / 0.074 / 11.5 |
 | v2_xgboost_book_rel | 0.27 / 0.188 / 3.0 | 0.38 / 0.126 / 7.0 | 0.54 / 0.08 / 18.2 |
 | v2_xgboost_both_rel | 0.3 / 0.188 / 3.0 | 0.42 / 0.13 / 6.7 | 0.57 / 0.081 / 16.8 |
+| v2_lstm_both_rel | 0.26 / 0.137 / 2.8 | 0.33 / 0.109 / 5.0 | 0.44 / 0.077 / 9.4 |
 | clock | 0.13 / 0.163 / 0.8 | 0.15 / 0.136 / 1.1 | 0.15 / 0.06 / 2.4 |
 | depth_vs_threshold | 0.56 / 0.106 / 9.3 | 0.7 / 0.099 / 15.4 | 0.82 / 0.075 / 30.4 |
 | rule:RV_300s:above | 0.12 / 0.062 / 2.3 | 0.19 / 0.059 / 3.8 | 0.3 / 0.051 / 7.5 |
@@ -102,6 +107,7 @@ PR-AUC with 95% CI from a 1-day block bootstrap. Paired = same rows, same resamp
 | v2_logreg_book_rel | 2904752 | 1.0 | 0.01556 | 0.0442 | 0.0384 | 0.05 | 2.84 | 0.7421 | 1678 | 0.662 | 0.048 | 24.237 | 6.33 | 19.0 | 303 | 0.706 |
 | v2_logreg_trade_rel | 2904752 | 1.0 | 0.01556 | 0.0403 | 0.0341 | 0.0485 | 2.59 | 0.7124 | 1678 | 0.473 | 0.036 | 16.525 | 9.715 | 14.0 | 303 | 0.548 |
 | v2_xgboost_trade_rel | 2904752 | 1.0 | 0.01556 | 0.0388 | 0.0315 | 0.0455 | 2.49 | 0.6799 | 1678 | 0.178 | 0.068 | 2.737 | 0.603 | 9.0 | 303 | 0.257 |
+| v2_lstm_both_rel | 2904752 | 1.0 | 0.01556 | 0.0378 | 0.0317 | 0.0431 | 2.43 | 0.7101 | 1678 | 0.33 | 0.057 | 6.371 | 3.163 | 15.0 | 303 | 0.386 |
 | v2_logreg_trade | 2904752 | 1.0 | 0.01556 | 0.0338 | 0.0282 | 0.041 | 2.17 | 0.6721 | 1678 | 0.486 | 0.031 | 20.685 | 12.057 | 16.0 | 303 | 0.578 |
 | hmm | 2904752 | 1.0 | 0.01556 | 0.0331 | 0.0274 | 0.0394 | 2.13 | 0.6752 | 1678 | 0.482 | 0.033 | 13.603 | 11.951 | 14.0 | 303 | 0.558 |
 | v2_logreg_both | 2904752 | 1.0 | 0.01556 | 0.0312 | 0.0264 | 0.0379 | 2.01 | 0.6685 | 1678 | 0.483 | 0.03 | 22.488 | 11.282 | 16.0 | 303 | 0.561 |
@@ -140,6 +146,8 @@ PR-AUC with 95% CI from a 1-day block bootstrap. Paired = same rows, same resamp
 | v2_xgboost_book_rel | clock | 0.0453 | 0.0226 | 0.0228 | 0.0167 | 0.0296 | 1.0 | better |
 | v2_xgboost_both_rel | depth_vs_threshold | 0.0507 | 0.0467 | 0.0041 | -0.0018 | 0.0107 | 0.9 | unclear |
 | v2_xgboost_both_rel | clock | 0.0507 | 0.0226 | 0.0282 | 0.0208 | 0.0364 | 1.0 | better |
+| v2_lstm_both_rel | depth_vs_threshold | 0.0379 | 0.0467 | -0.0088 | -0.0117 | -0.0052 | 0.0 | worse |
+| v2_lstm_both_rel | clock | 0.0378 | 0.0226 | 0.0152 | 0.011 | 0.0192 | 1.0 | better |
 
 ### verdicts by venue and series (unscheduled rows): model vs depth_vs_threshold
 
@@ -157,6 +165,7 @@ PR-AUC with 95% CI from a 1-day block bootstrap. Paired = same rows, same resamp
 | v2_xgboost_trade_rel | unclear | worse | unclear | unclear | worse | worse | worse | unclear |
 | v2_xgboost_book_rel | unclear | unclear | unclear | unclear | unclear | unclear | worse | unclear |
 | v2_xgboost_both_rel | better | unclear | better | better | unclear | unclear | unclear | unclear |
+| v2_lstm_both_rel | worse | worse | unclear | unclear | worse | unclear | worse | worse |
 
 ### same alarm budget, unscheduled rows, all series (events caught / warning precision / false alarms per series-day)
 
@@ -174,6 +183,7 @@ PR-AUC with 95% CI from a 1-day block bootstrap. Paired = same rows, same resamp
 | v2_xgboost_trade_rel | 0.28 / 0.072 / 4.4 | 0.37 / 0.058 / 7.7 | 0.51 / 0.044 / 15.2 |
 | v2_xgboost_book_rel | 0.32 / 0.079 / 6.1 | 0.42 / 0.069 / 10.7 | 0.56 / 0.05 / 20.9 |
 | v2_xgboost_both_rel | 0.35 / 0.086 / 5.5 | 0.47 / 0.074 / 9.8 | 0.6 / 0.053 / 19.2 |
+| v2_lstm_both_rel | 0.2 / 0.07 / 3.0 | 0.29 / 0.065 / 5.0 | 0.41 / 0.052 / 8.8 |
 | clock | 0.07 / 0.047 / 1.1 | 0.11 / 0.04 / 2.0 | 0.19 / 0.035 / 3.8 |
 | depth_vs_threshold | 0.53 / 0.08 / 8.4 | 0.65 / 0.072 / 14.0 | 0.78 / 0.052 / 28.0 |
 | rule:RV_300s:above | 0.14 / 0.052 / 2.0 | 0.21 / 0.048 / 3.4 | 0.32 / 0.041 / 7.0 |

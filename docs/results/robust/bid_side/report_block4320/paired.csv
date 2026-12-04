@@ -1,0 +1,73 @@
+subset,group,model,baseline,model_pr_auc,baseline_pr_auc,diff,ci_low,ci_high,share_model_better,verdict
+all,all series,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.0819,0.0483,0.0337,0.0252,0.0409,1.0,better
+all,all series,v2r_bid_side_xgboost_both_rel,clock,0.0819,0.0606,0.0213,0.0131,0.0287,1.0,better
+all,all series,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0637,0.0483,0.0154,0.0113,0.0194,1.0,better
+all,all series,v2r_bid_side_logreg_both_rel,clock,0.0634,0.0606,0.0028,-0.0056,0.0106,0.78,unclear
+all,binance,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.0857,0.0508,0.0349,0.0232,0.0432,1.0,better
+all,binance,v2r_bid_side_xgboost_both_rel,clock,0.0857,0.0621,0.0236,0.0133,0.0321,1.0,better
+all,binance,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0655,0.0508,0.0147,0.0099,0.0208,1.0,better
+all,binance,v2r_bid_side_logreg_both_rel,clock,0.0655,0.0621,0.0034,-0.0068,0.0115,0.8,unclear
+all,bybit,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.0781,0.0458,0.0323,0.024,0.0394,1.0,better
+all,bybit,v2r_bid_side_xgboost_both_rel,clock,0.0781,0.0592,0.0189,0.0118,0.0247,1.0,better
+all,bybit,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.062,0.0458,0.0162,0.0124,0.0198,1.0,better
+all,bybit,v2r_bid_side_logreg_both_rel,clock,0.0615,0.0592,0.0023,-0.0067,0.0092,0.7,unclear
+all,binance.BTCUSDT,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.1057,0.0581,0.0477,0.0315,0.0611,1.0,better
+all,binance.BTCUSDT,v2r_bid_side_xgboost_both_rel,clock,0.1057,0.0797,0.026,0.0118,0.0353,1.0,better
+all,binance.BTCUSDT,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0729,0.0581,0.0148,0.0094,0.022,1.0,better
+all,binance.BTCUSDT,v2r_bid_side_logreg_both_rel,clock,0.0729,0.0797,-0.0068,-0.0224,0.0053,0.18,unclear
+all,binance.ETHUSDT,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.0871,0.051,0.0362,0.0204,0.0523,1.0,better
+all,binance.ETHUSDT,v2r_bid_side_xgboost_both_rel,clock,0.0871,0.0608,0.0264,0.0149,0.0378,1.0,better
+all,binance.ETHUSDT,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0639,0.051,0.0129,0.005,0.0218,1.0,better
+all,binance.ETHUSDT,v2r_bid_side_logreg_both_rel,clock,0.0639,0.0608,0.0031,-0.0116,0.016,0.66,unclear
+all,binance.SOLUSDT,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.0588,0.0451,0.0137,0.0043,0.0217,1.0,better
+all,binance.SOLUSDT,v2r_bid_side_xgboost_both_rel,clock,0.0588,0.0478,0.011,-0.0029,0.0213,0.91,unclear
+all,binance.SOLUSDT,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0588,0.0451,0.0137,0.009,0.019,1.0,better
+all,binance.SOLUSDT,v2r_bid_side_logreg_both_rel,clock,0.0588,0.0478,0.0111,-0.0019,0.0249,0.95,unclear
+all,bybit.BTCUSDT,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.1029,0.0597,0.0432,0.0294,0.0618,1.0,better
+all,bybit.BTCUSDT,v2r_bid_side_xgboost_both_rel,clock,0.1029,0.0864,0.0165,0.0042,0.0292,1.0,better
+all,bybit.BTCUSDT,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0677,0.0597,0.008,0.0024,0.0138,1.0,better
+all,bybit.BTCUSDT,v2r_bid_side_logreg_both_rel,clock,0.0677,0.0864,-0.0187,-0.0379,-0.0056,0.0,worse
+all,bybit.ETHUSDT,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.0801,0.0506,0.0295,0.0187,0.0434,1.0,better
+all,bybit.ETHUSDT,v2r_bid_side_xgboost_both_rel,clock,0.0801,0.0691,0.011,-0.0008,0.0186,0.97,unclear
+all,bybit.ETHUSDT,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0631,0.0506,0.0124,0.0058,0.02,1.0,better
+all,bybit.ETHUSDT,v2r_bid_side_logreg_both_rel,clock,0.0631,0.0691,-0.0061,-0.0251,0.0051,0.13,unclear
+all,bybit.SOLUSDT,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.0511,0.0371,0.014,0.0042,0.0243,0.99,better
+all,bybit.SOLUSDT,v2r_bid_side_xgboost_both_rel,clock,0.0507,0.0344,0.0163,0.0074,0.0255,1.0,better
+all,bybit.SOLUSDT,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0544,0.0371,0.0173,0.0115,0.0241,1.0,better
+all,bybit.SOLUSDT,v2r_bid_side_logreg_both_rel,clock,0.0528,0.0344,0.0184,0.008,0.0282,1.0,better
+unscheduled,all series,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.0507,0.0375,0.0132,0.007,0.0195,1.0,better
+unscheduled,all series,v2r_bid_side_xgboost_both_rel,clock,0.0507,0.0242,0.0265,0.0193,0.0334,1.0,better
+unscheduled,all series,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0527,0.0375,0.0152,0.0113,0.0193,1.0,better
+unscheduled,all series,v2r_bid_side_logreg_both_rel,clock,0.0525,0.0242,0.0283,0.0221,0.0345,1.0,better
+unscheduled,binance,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.0548,0.0411,0.0137,0.0068,0.0198,1.0,better
+unscheduled,binance,v2r_bid_side_xgboost_both_rel,clock,0.0548,0.0251,0.0297,0.0211,0.0389,1.0,better
+unscheduled,binance,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0554,0.0411,0.0142,0.0091,0.0195,1.0,better
+unscheduled,binance,v2r_bid_side_logreg_both_rel,clock,0.0554,0.0251,0.0303,0.0225,0.0381,1.0,better
+unscheduled,bybit,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.046,0.0338,0.0121,0.0063,0.0195,1.0,better
+unscheduled,bybit,v2r_bid_side_xgboost_both_rel,clock,0.0459,0.0233,0.0226,0.0169,0.029,1.0,better
+unscheduled,bybit,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0502,0.0338,0.0164,0.012,0.0203,1.0,better
+unscheduled,bybit,v2r_bid_side_logreg_both_rel,clock,0.0498,0.0233,0.0265,0.0206,0.031,1.0,better
+unscheduled,binance.BTCUSDT,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.063,0.0463,0.0166,0.0077,0.0252,1.0,better
+unscheduled,binance.BTCUSDT,v2r_bid_side_xgboost_both_rel,clock,0.063,0.0272,0.0358,0.0248,0.0463,1.0,better
+unscheduled,binance.BTCUSDT,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0584,0.0463,0.0121,0.0063,0.0194,1.0,better
+unscheduled,binance.BTCUSDT,v2r_bid_side_logreg_both_rel,clock,0.0584,0.0272,0.0312,0.0226,0.0412,1.0,better
+unscheduled,binance.ETHUSDT,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.0563,0.0418,0.0145,0.0025,0.0268,1.0,better
+unscheduled,binance.ETHUSDT,v2r_bid_side_xgboost_both_rel,clock,0.0563,0.0264,0.0299,0.0185,0.0431,1.0,better
+unscheduled,binance.ETHUSDT,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0565,0.0418,0.0147,0.0056,0.0235,1.0,better
+unscheduled,binance.ETHUSDT,v2r_bid_side_logreg_both_rel,clock,0.0565,0.0264,0.0301,0.0209,0.0384,1.0,better
+unscheduled,binance.SOLUSDT,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.0456,0.0376,0.0079,-0.0007,0.0169,0.96,unclear
+unscheduled,binance.SOLUSDT,v2r_bid_side_xgboost_both_rel,clock,0.0456,0.022,0.0235,0.0124,0.0332,1.0,better
+unscheduled,binance.SOLUSDT,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0511,0.0376,0.0134,0.0084,0.0208,1.0,better
+unscheduled,binance.SOLUSDT,v2r_bid_side_logreg_both_rel,clock,0.0511,0.022,0.029,0.02,0.0382,1.0,better
+unscheduled,bybit.BTCUSDT,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.0523,0.0412,0.011,0.0028,0.021,1.0,better
+unscheduled,bybit.BTCUSDT,v2r_bid_side_xgboost_both_rel,clock,0.0523,0.0244,0.0278,0.0189,0.0376,1.0,better
+unscheduled,bybit.BTCUSDT,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0514,0.0412,0.0101,0.0036,0.0173,1.0,better
+unscheduled,bybit.BTCUSDT,v2r_bid_side_logreg_both_rel,clock,0.0514,0.0244,0.027,0.0194,0.0351,1.0,better
+unscheduled,bybit.ETHUSDT,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.0505,0.0407,0.0098,0.0015,0.0172,0.99,better
+unscheduled,bybit.ETHUSDT,v2r_bid_side_xgboost_both_rel,clock,0.0505,0.0288,0.0217,0.0139,0.0286,1.0,better
+unscheduled,bybit.ETHUSDT,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0551,0.0407,0.0144,0.0062,0.0221,1.0,better
+unscheduled,bybit.ETHUSDT,v2r_bid_side_logreg_both_rel,clock,0.0551,0.0288,0.0263,0.0153,0.0346,1.0,better
+unscheduled,bybit.SOLUSDT,v2r_bid_side_xgboost_both_rel,depth_vs_threshold,0.0387,0.0308,0.0078,-0.0006,0.0237,0.96,unclear
+unscheduled,bybit.SOLUSDT,v2r_bid_side_xgboost_both_rel,clock,0.0383,0.0185,0.0198,0.0097,0.036,1.0,better
+unscheduled,bybit.SOLUSDT,v2r_bid_side_logreg_both_rel,depth_vs_threshold,0.0454,0.0308,0.0146,0.0073,0.0226,1.0,better
+unscheduled,bybit.SOLUSDT,v2r_bid_side_logreg_both_rel,clock,0.0439,0.0185,0.0254,0.0176,0.0348,1.0,better
