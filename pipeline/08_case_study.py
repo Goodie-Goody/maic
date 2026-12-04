@@ -112,41 +112,97 @@ def main():
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
+    plot(df, events, series, args.name, t0, t1, out / "figure.png")
+
+
+def runs_of(t, on):
+    """(start, width) of consecutive True minutes, for broken_barh."""
+    import numpy as np
+    out, n, i = [], len(on), 0
+    while i < n:
+        if on[i]:
+            j = i
+            while j + 1 < n and on[j + 1] and (t[j + 1] - t[j]) <= np.timedelta64(61, "s"):
+                j += 1
+            out.append((t[i] - np.timedelta64(60, "s"), np.timedelta64(60, "s") * (j - i + 1)))
+            i = j + 1
+        else:
+            i += 1
+    return out
+
+
+def plot(df, events, series, name, t0, t1, path):
     try:
         import matplotlib
         matplotlib.use("Agg")
+        import matplotlib.dates as mdates
         import matplotlib.pyplot as plt
+        import numpy as np
+        from matplotlib.patches import Patch
+        from matplotlib.lines import Line2D
     except ImportError:
         print("matplotlib not installed: pip install matplotlib, then rerun for the figure")
         return
+    # Okabe-Ito palette (colour-blind safe). Calm by default: data in dark grey; colour only
+    # for what needs attention (stress = vermillion) and the three warning signals.
+    colors = {"XGBoost": "#0072B2", "Logistic": "#009E73", "State rule": "#E69F00"}
+    ev_color, gap_color, line_color, ink = "#D55E00", "#BBBBBB", "#D55E00", "#333333"
+    plt.rcParams.update({"text.color": ink, "axes.labelcolor": ink, "xtick.color": "#555555",
+                         "ytick.color": "#555555", "axes.edgecolor": "#999999"})
     n = len(series)
-    fig, axes = plt.subplots(n, 1, figsize=(12, 3.0 * n), sharex=True)
-    colors = {"XGBoost": "#2a6f97", "Logistic": "#7a9e7e", "State rule": "#b56576"}
-    for ax, a in zip(axes, series):
-        d = df.filter(pl.col("asset") == a)
+    fig = plt.figure(figsize=(11, 2.55 * n + 1.2))
+    gs = fig.add_gridspec(2 * n, 1, height_ratios=[3, 1.1] * n, hspace=0.08)
+    axes = []
+    for k, a in enumerate(series):
+        d = df.filter(pl.col("asset") == a).sort("time")
         t = d["time"].dt.replace_time_zone(None).to_numpy()
-        ax.plot(t, d["book_depth_2bps_min"].to_numpy(), color="#333333", lw=0.8, label="depth within 2 bps (USDT)")
-        ax.plot(t, d["threshold"].to_numpy(), color="#d62828", lw=0.8, ls="--", label="stress line")
-        ax.set_yscale("log")
-        ax.set_ylabel(a, fontsize=9)
+        ax = fig.add_subplot(gs[2 * k], sharex=axes[0] if axes else None)
+        st = fig.add_subplot(gs[2 * k + 1], sharex=ax)
+        axes += [ax, st]
         for e in events.filter(pl.col("asset") == a).iter_rows(named=True):
-            s = e["start"].replace(tzinfo=None)
-            ax.axvspan(s, s + timedelta(seconds=e["duration_s"]), color="#d62828", alpha=0.15, lw=0)
-        ymin = ax.get_ylim()[0]
-        for k, label in enumerate(RUNS):
+            s0 = e["start"].replace(tzinfo=None)
+            for axx in (ax, st):
+                axx.axvspan(s0, s0 + timedelta(seconds=e["duration_s"]), color=ev_color, alpha=0.18, lw=0, zorder=0)
+        depth = d["book_depth_2bps_min"].to_numpy().astype(float)
+        depth = np.where(depth > 0, depth, np.nan)
+        ax.plot(t, depth, color=ink, lw=0.8, zorder=3)
+        ax.plot(t, d["threshold"].to_numpy(), color=line_color, lw=1.2, ls=(0, (4, 2)), zorder=4)
+        ax.set_yscale("log")
+        ax.set_ylabel("depth\n(USDT)", fontsize=8)
+        ax.tick_params(labelsize=7, labelbottom=False)
+        ax.grid(axis="y", color="#EEEEEE", lw=0.6)
+        ax.text(0.005, 0.95, a.replace(".", "  ").replace("USDT", "/USDT"), transform=ax.transAxes,
+                fontsize=9, fontweight="bold", va="top", ha="left",
+                bbox=dict(facecolor="white", edgecolor="none", alpha=0.8, pad=1.5))
+        # warning strip: one row per scorer, plus minutes with no valid book
+        labels = list(RUNS)
+        for r, label in enumerate(labels):
             on = d[label].fill_null(False).to_numpy()
-            ax.scatter(t[on], [ymin * (1.25 ** (k + 1))] * int(on.sum()), s=4, color=colors[label],
-                       label=f"{label} warning" if a == series[0] else None)
-        p = ax.twinx()
-        p.plot(t, d["mid_last"].to_numpy(), color="#999999", lw=0.6)
-        p.set_ylabel("price", fontsize=8, color="#999999")
-        p.tick_params(axis="y", labelsize=7, colors="#999999")
-    axes[0].legend(loc="upper right", fontsize=7, ncol=3)
-    axes[-1].set_xlabel("UTC")
-    fig.suptitle(f"{args.name}: depth, stress events (shaded) and warnings", fontsize=11)
-    fig.tight_layout()
-    fig.savefig(out / "figure.png", dpi=130)
-    print(f"[ok] figure: {out / 'figure.png'}")
+            st.broken_barh(runs_of(t, on), (len(labels) - r - 0.4, 0.8), color=colors[label], lw=0)
+        known = d["known"].fill_null(False).to_numpy()
+        st.broken_barh(runs_of(t, ~known), (-0.4, 0.8), color=gap_color, lw=0)
+        st.set_yticks(range(len(labels) + 1))
+        st.set_yticklabels(["no data"] + labels[::-1], fontsize=7)
+        st.set_ylim(-0.6, len(labels) + 0.6)
+        st.tick_params(axis="x", labelsize=7, labelbottom=(k == n - 1))
+        for sp in ("top", "right"):
+            ax.spines[sp].set_visible(False)
+            st.spines[sp].set_visible(False)
+    axes[-1].xaxis.set_major_formatter(mdates.DateFormatter("%d %b\n%H:%M"))
+    axes[-1].set_xlim(t0.replace(tzinfo=None), t1.replace(tzinfo=None))
+    axes[-1].set_xlabel("time (UTC)", fontsize=8)
+    handles = [Line2D([], [], color=ink, lw=1, label="depth within 2 bps of the price"),
+               Line2D([], [], color=line_color, lw=1.2, ls=(0, (4, 2)), label="stress line (past 7 days, 1st percentile)"),
+               Patch(color=ev_color, alpha=0.3, label="stress event"),
+               Patch(color=gap_color, label="book not valid / unknown")] + \
+              [Patch(color=c, label=f"{k} warning") for k, c in colors.items()]
+    fig.legend(handles=handles, loc="upper center", ncol=4, fontsize=7.5, frameon=False,
+               bbox_to_anchor=(0.5, 1 - 0.25 / fig.get_figheight()))
+    fig.suptitle(f"Warnings around the {t0:%d %b %Y} crash (Binance and Bybit spot, test month, frozen models)",
+                 fontsize=10.5, y=1 - 0.02 / fig.get_figheight() * 10)
+    fig.subplots_adjust(top=1 - 1.0 / fig.get_figheight(), bottom=0.6 / fig.get_figheight(), left=0.1, right=0.98)
+    fig.savefig(path, dpi=150)
+    print(f"[ok] figure: {path}")
 
 
 if __name__ == "__main__":

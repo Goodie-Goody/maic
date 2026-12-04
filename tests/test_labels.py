@@ -192,3 +192,14 @@ def test_side_bars_from_photos():
     assert b["bid_depth_2bps_min"].to_list() == [1.0, 60.0]          # invalid first second ignored
     assert b["ask_depth_2bps_min"].to_list() == [7.0, 7.0]
     assert abs(b["qc_book_valid_frac"][0] - 59 / 60) < 1e-12
+
+
+def test_a_zero_stress_line_makes_minutes_unknown_not_calm():
+    df = _depth(n=2000, dips=())
+    # the book is empty within 2 bps for 3% of minutes: the 1% line becomes 0
+    df = df.with_columns(pl.when(pl.int_range(pl.len()) % 33 == 0).then(0.0)
+                         .otherwise(pl.col("book_depth_2bps_min")).alias("book_depth_2bps_min"))
+    lab, ev = _lab(df)
+    late = lab[1500:]
+    assert (late["threshold"] == 0).all()
+    assert not late["known"].any() and late["target"].is_null().all() and ev.height == 0

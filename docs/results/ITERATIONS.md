@@ -96,3 +96,12 @@ An outside review of the code raised six points. Checked against the code:
 
 Also: the event-matching code now has one implementation (the fast one; the slow one is kept only
 as a test reference), and a per-row Python callback in the report was replaced.
+
+## Bug fix in the target (4 Dec, found in the crash case study)
+
+After the 10 Oct 2025 crash the stress line of Bybit SOL fell to **0** for 9,960 minutes
+(11–17 Oct 2025, 1.3% of that series; no other series affected): more than 1% of the past week had an
+empty book within 2 bps, so "depth below the line" was impossible and those minutes were labelled
+calm. Fix: a minute whose stress line is 0 is **unknown** (no target), like a data gap. Everything
+downstream is rebuilt with the frozen settings (`pipeline/rerun_frozen.sh`); the old numbers above
+are kept for the record, and the changes are reported next to them. OKX remains locked.

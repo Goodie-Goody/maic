@@ -214,6 +214,11 @@ def stress_labels(feats: pl.DataFrame, cfg: EventConfig, bar_seconds: int = 60,
     thr = causal_threshold(times, np.where(ok, m, np.nan), cfg.quantile, cfg.lookback_minutes,
                            refresh_minutes, min_history_bars)
     known = ok & np.isfinite(thr)
+    if cfg.direction == "below":
+        # A stress line of 0 (the past week's 1% lowest depth was an empty book, e.g. right
+        # after the 10 Oct 2025 crash on Bybit SOL) makes "below the line" impossible:
+        # the minute cannot be judged, so it is unknown, not calm.
+        known &= thr > 0
     past = known & ((m < thr) if cfg.direction == "below" else (m > thr))
 
     min_bars = max(1, int(round(cfg.min_duration_minutes * 60 / bar_seconds)))
