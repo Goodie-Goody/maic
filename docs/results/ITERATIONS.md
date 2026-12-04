@@ -47,7 +47,7 @@ verdicts vs depth_vs_threshold, pooled:
 | main (for reference) | better / better | unclear / unclear |
 | severe_duration (>= 5 min) | better / unclear | unclear / unclear |
 | severe_depth (0.5% line) | better / unclear | unclear / unclear |
-| bid_side (buyers vanish) | better / better | **better / better** (every venue; 7-8 of 6 series better) |
+| bid_side (buyers vanish) | better / better | **better / better** (both venues; XGB on 5 of 6 series, logreg on all 6) |
 | clock_adjusted | better / unclear | unclear / unclear |
 
 * The main pattern holds on every target: models win overall (scheduled timing + state), tie the
