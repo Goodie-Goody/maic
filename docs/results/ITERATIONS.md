@@ -105,3 +105,20 @@ empty book within 2 bps, so "depth below the line" was impossible and those minu
 calm. Fix: a minute whose stress line is 0 is **unknown** (no target), like a data gap. Everything
 downstream is rebuilt with the frozen settings (`pipeline/rerun_frozen.sh`); the old numbers above
 are kept for the record, and the changes are reported next to them. OKX remains locked.
+
+## Money simulation: implementation notes (4 Dec 2026, before any run)
+
+Code: `src/maic/money_sim.py`, `pipeline/09_money_sim.py`, tests `tests/test_money_sim.py`. Choices the
+design left open, fixed here before the first run:
+
+* **Order sizes** are taken from the months before the first test month (Jul–Sep 2025), one fixed USDT
+  size per series for the whole test (the design's "training months only").
+* **Warnings follow the same 2-minute hold rule as the reports.** A slice reads the latest finished
+  minute at or before its second (no look-ahead).
+* **Random warnings (placebo)** = XGBoost's own warning sequence shifted by a random offset per series
+  and month: same share of time and same spell lengths, no link to the book.
+* **Perfect foresight** has no hold rule (it is an upper bound).
+* **Every policy is compared on the same orders:** an order is used only if the book is valid at all
+  6 slices and every quantity any policy could need (one slice, or everything left) fits in the known
+  book. Orders dropped for each reason are counted in `fit.csv`.
+* Bootstrap: 500 draws of whole days (orders grouped by arrival day).
