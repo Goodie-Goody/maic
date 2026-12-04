@@ -6,7 +6,7 @@ that handles each issue is given so the treatment can be checked in code.
 Raw files are never edited: problems are **flagged and excluded**, or the
 rebuild is made robust to them.
 
-Last updated: 3 Dec 2026.
+Last updated: 4 Dec 2026.
 
 ---
 
@@ -61,6 +61,38 @@ A second independent source (our own `crypto-lob-stream` capture) was
 considered for patching and cross-checking and **rejected**: it has silent
 gaps of its own, and it starts in June 2026 (Binance) / September 2026 (OKX,
 Bybit), so it cannot cover the April 2026 outages.
+
+## 2b. Exact sizes (measured 4 Dec 2026, `pipeline/07_sizes.py`, `docs/quality/sizes.md`)
+
+The whole bucket prefix holds **229,542 files, 1.2 TB**. (Earlier estimates of ~450 GB were wrong: the
+order-book files are much larger than the first samples suggested.)
+
+| Raw data | Files | Size | Rows (messages / trades) |
+|---|---|---|---|
+| Binance order book | 37,177 | 368.9 GB | 31.6 billion |
+| Bybit order book | 37,167 | 446.3 GB | 31.7 billion |
+| OKX order book | 37,162 | 302.1 GB | 25.3 billion |
+| Binance trades | 37,350 | 82.3 GB | 4.72 billion |
+| Bybit trades | 37,167 | 20.3 GB | 0.91 billion |
+| OKX trades | 37,348 | 17.6 GB | 0.52 billion |
+| **Total** | **223,371** (+2 manifests) | **1.2 TB** | **88.5 billion book rows, 6.15 billion trades** |
+
+Binance has 173 fewer order-book hour files than trade files (the April 2026 outages hit the book
+feed harder).
+
+| Built layers | Files | Size | Rows |
+|---|---|---|---|
+| Per-second order-book photos | 4,665 | 27.1 GB | 401.4 million (≈44.6 million per series = 516 days × 86,400 s) |
+| 1-minute feature bars | 162 | 2.5 GB | 6.72 million (747,000 per series) |
+| Buy/sell-side depth bars | 162 | 122 MB | 6.69 million |
+| Book state at each month end | 162 | 101 MB | |
+| Labels, main target | 162 | 42 MB | 6.72 million minutes; 4.94 million known; 4.77 million labelled; 110,280 positive (2.3%) |
+| Labels, 4 robustness targets | 4 × 162 | 328 MB | |
+| Events, main target | 9 | 78 KB | 3,835 events, 3,676 clean |
+
+Per series (labelled minutes / positive minutes / clean events): Binance BTC 676k / 14.6k / 486,
+ETH 677k / 16.0k / 532, SOL 676k / 15.5k / 518; Bybit BTC 508k / 11.2k / 372, ETH 640k / 15.5k / 515,
+SOL 712k / 15.8k / 527; OKX BTC 295k / 6.9k / 230, ETH 295k / 7.3k / 244, SOL 295k / 7.6k / 252.
 
 ## 3. File formats differ by venue and over time
 
@@ -218,7 +250,7 @@ far levels (`test_near_window_gives_identical_photos_on_a_wide_drifting_book`);
 
 | Folder | Content | Use |
 |---|---|---|
-| `raw/` | downloaded hourly files (~450 GB) | the source; never edited |
+| `raw/` | downloaded hourly files (1.2 TB, 223,371 files; see 2b) | the source; never edited |
 | `photos/{series}/{YYYY-MM}/{YYYY-MM-DD}.parquet` | one row per second: valid, best bid/ask, mid, spread, depth within 1/2/5/10/25 bps per side, level counts, crossed, reach, snapshot age | re-make bars of any size, or a per-second target, without rebuilding |
 | `book_state/{series}/{YYYY-MM}.npz` | the full book at each month end | rerun any single month on its own |
 | `features/{series}/{YYYY-MM}.parquet` | 1-minute bars: trade + book features, qc flags | model inputs |
