@@ -1,73 +1,73 @@
 subset,group,model,baseline,model_pr_auc,baseline_pr_auc,diff,ci_low,ci_high,share_model_better,verdict
-all,all series,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.1054,0.0442,0.0611,0.0487,0.0786,1.0,better
-all,all series,v2r_severe_depth_xgboost_both_rel,clock,0.1053,0.0597,0.0456,0.0355,0.0582,1.0,better
-all,all series,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0464,0.0442,0.0022,-0.0013,0.0058,0.88,unclear
-all,all series,v2r_severe_depth_logreg_both_rel,clock,0.046,0.0597,-0.0136,-0.0273,-0.004,0.0,worse
-all,binance,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.1026,0.0415,0.0611,0.0452,0.0792,1.0,better
-all,binance,v2r_severe_depth_xgboost_both_rel,clock,0.1026,0.0487,0.0538,0.0379,0.0687,1.0,better
-all,binance,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0438,0.0415,0.0023,-0.002,0.0066,0.85,unclear
-all,binance,v2r_severe_depth_logreg_both_rel,clock,0.0435,0.0487,-0.0052,-0.0128,0.006,0.17,unclear
-all,bybit,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.1093,0.0484,0.0609,0.0448,0.0818,1.0,better
-all,bybit,v2r_severe_depth_xgboost_both_rel,clock,0.1091,0.0731,0.0361,0.0235,0.0506,1.0,better
-all,bybit,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0497,0.0484,0.0014,-0.0032,0.0055,0.73,unclear
-all,bybit,v2r_severe_depth_logreg_both_rel,clock,0.0491,0.0731,-0.024,-0.041,-0.0106,0.0,worse
-all,binance.BTCUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0461,0.0324,0.0137,0.0059,0.0222,1.0,better
-all,binance.BTCUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0461,0.0263,0.0198,0.012,0.0278,1.0,better
-all,binance.BTCUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0365,0.0324,0.0042,0.0001,0.0086,0.98,better
-all,binance.BTCUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0365,0.0263,0.0103,0.0017,0.0188,0.99,better
-all,binance.ETHUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0578,0.0352,0.0226,0.0132,0.0357,1.0,better
-all,binance.ETHUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0577,0.0311,0.0267,0.0169,0.0395,1.0,better
-all,binance.ETHUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0439,0.0352,0.0087,0.0035,0.0149,1.0,better
-all,binance.ETHUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0437,0.0311,0.0126,0.0034,0.0229,0.99,better
-all,binance.SOLUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.1871,0.0591,0.128,0.0866,0.175,1.0,better
-all,binance.SOLUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.187,0.1138,0.0732,0.0395,0.1056,1.0,better
-all,binance.SOLUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0595,0.0591,0.0004,-0.0061,0.0078,0.6,unclear
-all,binance.SOLUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0586,0.1138,-0.0552,-0.0802,-0.0301,0.0,worse
-all,bybit.BTCUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0755,0.0535,0.0221,0.0084,0.0436,1.0,better
-all,bybit.BTCUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0755,0.0561,0.0195,-0.0008,0.0385,0.97,unclear
-all,bybit.BTCUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0482,0.0535,-0.0053,-0.0115,0.0003,0.05,unclear
-all,bybit.BTCUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0482,0.0561,-0.0078,-0.0274,0.0066,0.11,unclear
-all,bybit.ETHUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0747,0.0507,0.024,0.0131,0.0387,1.0,better
-all,bybit.ETHUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0746,0.0531,0.0215,0.0086,0.0308,1.0,better
-all,bybit.ETHUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0517,0.0507,0.0009,-0.0053,0.0059,0.72,unclear
-all,bybit.ETHUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0511,0.0531,-0.0021,-0.0195,0.0101,0.27,unclear
-all,bybit.SOLUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.1694,0.0444,0.125,0.0922,0.1739,1.0,better
-all,bybit.SOLUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.1689,0.1217,0.0472,0.0243,0.0742,1.0,better
-all,bybit.SOLUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0506,0.0444,0.0062,-0.0001,0.0138,0.97,unclear
-all,bybit.SOLUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0492,0.1217,-0.0725,-0.1039,-0.0469,0.0,worse
-unscheduled,all series,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0359,0.032,0.0039,-0.0022,0.0106,0.84,unclear
-unscheduled,all series,v2r_severe_depth_xgboost_both_rel,clock,0.0358,0.0123,0.0235,0.0167,0.0322,1.0,better
-unscheduled,all series,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0353,0.032,0.0033,-0.0004,0.0074,0.96,unclear
-unscheduled,all series,v2r_severe_depth_logreg_both_rel,clock,0.0349,0.0123,0.0226,0.0181,0.0279,1.0,better
-unscheduled,binance,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0381,0.0317,0.0064,-0.0011,0.0142,0.96,unclear
-unscheduled,binance,v2r_severe_depth_xgboost_both_rel,clock,0.0381,0.0132,0.0248,0.0171,0.0355,1.0,better
-unscheduled,binance,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0359,0.0317,0.0042,-0.0009,0.0091,0.93,unclear
-unscheduled,binance,v2r_severe_depth_logreg_both_rel,clock,0.0356,0.0132,0.0224,0.0166,0.0289,1.0,better
-unscheduled,bybit,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0337,0.033,0.0008,-0.0062,0.0091,0.61,unclear
-unscheduled,bybit,v2r_severe_depth_xgboost_both_rel,clock,0.0337,0.0115,0.0222,0.0159,0.0302,1.0,better
-unscheduled,bybit,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0346,0.033,0.0017,-0.0022,0.0058,0.74,unclear
-unscheduled,bybit,v2r_severe_depth_logreg_both_rel,clock,0.0341,0.0115,0.0226,0.0171,0.0275,1.0,better
-unscheduled,binance.BTCUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0389,0.03,0.0089,-0.0011,0.0175,0.96,unclear
-unscheduled,binance.BTCUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0389,0.0149,0.0241,0.0152,0.0342,1.0,better
-unscheduled,binance.BTCUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0331,0.03,0.003,-0.0026,0.0081,0.84,unclear
-unscheduled,binance.BTCUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0331,0.0149,0.0182,0.0123,0.0243,1.0,better
-unscheduled,binance.ETHUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0405,0.0267,0.0138,0.0058,0.0243,1.0,better
-unscheduled,binance.ETHUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0405,0.0147,0.0258,0.0156,0.0364,1.0,better
-unscheduled,binance.ETHUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0381,0.0267,0.0114,0.0052,0.0176,1.0,better
-unscheduled,binance.ETHUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0379,0.0147,0.0232,0.0158,0.0315,1.0,better
-unscheduled,binance.SOLUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0364,0.043,-0.0066,-0.0186,0.0069,0.15,unclear
-unscheduled,binance.SOLUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0364,0.0104,0.0259,0.0138,0.0407,1.0,better
-unscheduled,binance.SOLUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0399,0.043,-0.0031,-0.0111,0.0077,0.34,unclear
-unscheduled,binance.SOLUSDT,v2r_severe_depth_logreg_both_rel,clock,0.039,0.0104,0.0286,0.0201,0.0409,1.0,better
-unscheduled,bybit.BTCUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.034,0.0378,-0.0038,-0.0132,0.0043,0.22,unclear
-unscheduled,bybit.BTCUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.034,0.0135,0.0205,0.012,0.0294,1.0,better
-unscheduled,bybit.BTCUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0345,0.0378,-0.0033,-0.0097,0.0036,0.17,unclear
-unscheduled,bybit.BTCUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0345,0.0135,0.021,0.014,0.0268,1.0,better
-unscheduled,bybit.ETHUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0337,0.0357,-0.002,-0.0095,0.0066,0.35,unclear
-unscheduled,bybit.ETHUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0336,0.0149,0.0187,0.0119,0.0255,1.0,better
-unscheduled,bybit.ETHUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0397,0.0357,0.004,-0.0036,0.0101,0.85,unclear
-unscheduled,bybit.ETHUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0391,0.0149,0.0241,0.0174,0.0314,1.0,better
-unscheduled,bybit.SOLUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0383,0.0272,0.0111,-0.0015,0.0277,0.94,unclear
-unscheduled,bybit.SOLUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0382,0.0072,0.031,0.0174,0.0509,1.0,better
-unscheduled,bybit.SOLUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0299,0.0272,0.0027,-0.0061,0.0124,0.73,unclear
-unscheduled,bybit.SOLUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0288,0.0072,0.0216,0.0135,0.0312,1.0,better
+all,all series,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.1069,0.0442,0.0627,0.0501,0.0813,1.0,better
+all,all series,v2r_severe_depth_xgboost_both_rel,clock,0.1069,0.0609,0.046,0.035,0.0576,1.0,better
+all,all series,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0466,0.0442,0.0023,-0.0013,0.0059,0.89,unclear
+all,all series,v2r_severe_depth_logreg_both_rel,clock,0.0466,0.0609,-0.0144,-0.0285,-0.0043,0.0,worse
+all,binance,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.1033,0.0415,0.0618,0.0465,0.0793,1.0,better
+all,binance,v2r_severe_depth_xgboost_both_rel,clock,0.1033,0.0495,0.0538,0.0389,0.0695,1.0,better
+all,binance,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0439,0.0415,0.0024,-0.0019,0.007,0.86,unclear
+all,binance,v2r_severe_depth_logreg_both_rel,clock,0.0439,0.0495,-0.0056,-0.0138,0.0061,0.15,unclear
+all,bybit,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.1115,0.0484,0.0631,0.0478,0.0843,1.0,better
+all,bybit,v2r_severe_depth_xgboost_both_rel,clock,0.1115,0.075,0.0364,0.0241,0.0494,1.0,better
+all,bybit,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0497,0.0484,0.0013,-0.0033,0.0057,0.73,unclear
+all,bybit,v2r_severe_depth_logreg_both_rel,clock,0.0497,0.075,-0.0253,-0.0427,-0.0116,0.0,worse
+all,binance.BTCUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0467,0.0324,0.0144,0.0061,0.0238,1.0,better
+all,binance.BTCUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0467,0.0262,0.0205,0.0123,0.0295,1.0,better
+all,binance.BTCUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0372,0.0324,0.0048,0.0002,0.0096,0.98,better
+all,binance.BTCUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0372,0.0262,0.011,0.0021,0.0197,1.0,better
+all,binance.ETHUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.059,0.0352,0.0238,0.0133,0.0343,1.0,better
+all,binance.ETHUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.059,0.0318,0.0271,0.0174,0.0365,1.0,better
+all,binance.ETHUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0441,0.0352,0.0089,0.0028,0.0154,1.0,better
+all,binance.ETHUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0441,0.0318,0.0123,0.0036,0.0203,1.0,better
+all,binance.SOLUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.1872,0.0591,0.1281,0.0903,0.1734,1.0,better
+all,binance.SOLUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.1872,0.1165,0.0706,0.0436,0.0984,1.0,better
+all,binance.SOLUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0586,0.0591,-0.0005,-0.0085,0.0068,0.45,unclear
+all,binance.SOLUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0586,0.1165,-0.0579,-0.0864,-0.032,0.0,worse
+all,bybit.BTCUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0737,0.0535,0.0202,0.0072,0.0413,1.0,better
+all,bybit.BTCUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0737,0.056,0.0177,-0.0018,0.0365,0.94,unclear
+all,bybit.BTCUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0478,0.0535,-0.0057,-0.0121,-0.0,0.03,worse
+all,bybit.BTCUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0478,0.056,-0.0082,-0.0279,0.0065,0.11,unclear
+all,bybit.ETHUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0766,0.0508,0.0258,0.0138,0.0428,1.0,better
+all,bybit.ETHUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0766,0.0551,0.0215,0.0092,0.0322,1.0,better
+all,bybit.ETHUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0523,0.0508,0.0016,-0.0047,0.0076,0.68,unclear
+all,bybit.ETHUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0523,0.0551,-0.0027,-0.0207,0.0123,0.35,unclear
+all,bybit.SOLUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.1729,0.0445,0.1284,0.0945,0.1601,1.0,better
+all,bybit.SOLUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.1729,0.1266,0.0462,0.0199,0.0689,1.0,better
+all,bybit.SOLUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0505,0.0445,0.006,-0.0015,0.0143,0.95,unclear
+all,bybit.SOLUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0505,0.1266,-0.0761,-0.107,-0.0483,0.0,worse
+unscheduled,all series,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0359,0.032,0.0039,-0.0023,0.0117,0.86,unclear
+unscheduled,all series,v2r_severe_depth_xgboost_both_rel,clock,0.0359,0.0126,0.0233,0.0162,0.0321,1.0,better
+unscheduled,all series,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0356,0.032,0.0036,-0.0003,0.0078,0.96,unclear
+unscheduled,all series,v2r_severe_depth_logreg_both_rel,clock,0.0356,0.0126,0.023,0.0183,0.0282,1.0,better
+unscheduled,binance,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0386,0.0317,0.007,-0.0012,0.0145,0.96,unclear
+unscheduled,binance,v2r_severe_depth_xgboost_both_rel,clock,0.0386,0.0134,0.0252,0.017,0.0354,1.0,better
+unscheduled,binance,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.036,0.0317,0.0044,-0.001,0.0093,0.93,unclear
+unscheduled,binance,v2r_severe_depth_logreg_both_rel,clock,0.036,0.0134,0.0226,0.0165,0.0294,1.0,better
+unscheduled,bybit,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0332,0.033,0.0002,-0.0072,0.0078,0.51,unclear
+unscheduled,bybit,v2r_severe_depth_xgboost_both_rel,clock,0.0332,0.0118,0.0214,0.015,0.0289,1.0,better
+unscheduled,bybit,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0352,0.033,0.0022,-0.002,0.0066,0.81,unclear
+unscheduled,bybit,v2r_severe_depth_logreg_both_rel,clock,0.0352,0.0118,0.0234,0.0176,0.0285,1.0,better
+unscheduled,binance.BTCUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0398,0.03,0.0098,0.0007,0.0184,0.98,better
+unscheduled,binance.BTCUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0398,0.0149,0.025,0.0166,0.0359,1.0,better
+unscheduled,binance.BTCUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0334,0.03,0.0034,-0.0026,0.0088,0.84,unclear
+unscheduled,binance.BTCUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0334,0.0149,0.0185,0.0124,0.025,1.0,better
+unscheduled,binance.ETHUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0399,0.0268,0.0131,0.0038,0.023,1.0,better
+unscheduled,binance.ETHUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0399,0.0152,0.0247,0.0158,0.035,1.0,better
+unscheduled,binance.ETHUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0386,0.0268,0.0119,0.0059,0.0182,1.0,better
+unscheduled,binance.ETHUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0386,0.0152,0.0235,0.0155,0.0313,1.0,better
+unscheduled,binance.SOLUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0374,0.043,-0.0056,-0.0183,0.0067,0.25,unclear
+unscheduled,binance.SOLUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0374,0.0106,0.0268,0.0148,0.0452,1.0,better
+unscheduled,binance.SOLUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0392,0.043,-0.0039,-0.0132,0.0042,0.29,unclear
+unscheduled,binance.SOLUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0392,0.0106,0.0286,0.0212,0.0401,1.0,better
+unscheduled,bybit.BTCUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0343,0.0378,-0.0035,-0.0123,0.0057,0.24,unclear
+unscheduled,bybit.BTCUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0343,0.0135,0.0208,0.0123,0.0297,1.0,better
+unscheduled,bybit.BTCUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0343,0.0378,-0.0035,-0.0099,0.0038,0.18,unclear
+unscheduled,bybit.BTCUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0343,0.0135,0.0208,0.0136,0.0268,1.0,better
+unscheduled,bybit.ETHUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0342,0.0357,-0.0015,-0.0094,0.0061,0.37,unclear
+unscheduled,bybit.ETHUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0342,0.0156,0.0186,0.0115,0.0289,1.0,better
+unscheduled,bybit.ETHUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.041,0.0357,0.0053,-0.0019,0.0129,0.9,unclear
+unscheduled,bybit.ETHUSDT,v2r_severe_depth_logreg_both_rel,clock,0.041,0.0156,0.0254,0.0171,0.0336,1.0,better
+unscheduled,bybit.SOLUSDT,v2r_severe_depth_xgboost_both_rel,depth_vs_threshold,0.0354,0.0272,0.0082,-0.0067,0.0259,0.82,unclear
+unscheduled,bybit.SOLUSDT,v2r_severe_depth_xgboost_both_rel,clock,0.0354,0.0075,0.0279,0.0084,0.0458,1.0,better
+unscheduled,bybit.SOLUSDT,v2r_severe_depth_logreg_both_rel,depth_vs_threshold,0.0305,0.0272,0.0033,-0.0044,0.0155,0.72,unclear
+unscheduled,bybit.SOLUSDT,v2r_severe_depth_logreg_both_rel,clock,0.0305,0.0075,0.023,0.0141,0.0355,1.0,better

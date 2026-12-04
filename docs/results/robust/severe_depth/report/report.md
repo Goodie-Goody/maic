@@ -7,70 +7,70 @@ PR-AUC with 95% CI from a 1-day block bootstrap. Paired = same rows, same resamp
 
 | scorer | rows | coverage | base_rate | pr_auc | pr_auc_ci_low | pr_auc_ci_high | lift | roc_auc | n_events | event_recall | warning_precision | false_alarms_per_series_day | pct_time_in_warning | lead_median_min | n_long_events | long_event_recall |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| v2r_severe_depth_xgboost_both_rel | 3242075 | 1.0 | 0.01413 | 0.1053 | 0.0904 | 0.1222 | 7.45 | 0.7784 | 1527 | 0.443 | 0.086 | 7.489 | 2.184 | 22.0 | 304 | 0.513 |
-| clock | 3242075 | 1.0 | 0.01413 | 0.0597 | 0.0511 | 0.0722 | 4.22 | 0.7046 | 1527 | 0.185 | 0.069 | 1.489 | 2.886 | 24.0 | 304 | 0.243 |
-| v2r_severe_depth_logreg_both_rel | 3242075 | 1.0 | 0.01413 | 0.046 | 0.0401 | 0.0515 | 3.26 | 0.7607 | 1527 | 0.652 | 0.058 | 15.857 | 4.403 | 16.0 | 304 | 0.701 |
-| depth_vs_threshold | 3242075 | 0.98 | 0.01413 | 0.0442 | 0.0407 | 0.0482 | 3.13 | 0.7161 | 1527 | 0.779 | 0.058 | 21.139 | 3.372 | 17.0 | 304 | 0.806 |
-| rule:RV_300s:above | 3242075 | 1.0 | 0.01413 | 0.0245 | 0.0205 | 0.0295 | 1.73 | 0.6232 | 1527 | 0.322 | 0.032 | 8.261 | 7.199 | 12.0 | 304 | 0.319 |
+| v2r_severe_depth_xgboost_both_rel | 3176772 | 1.0 | 0.01442 | 0.1069 | 0.0911 | 0.1248 | 7.41 | 0.7767 | 1527 | 0.343 | 0.096 | 4.139 | 2.474 | 21.0 | 304 | 0.418 |
+| clock | 3176772 | 1.0 | 0.01442 | 0.0609 | 0.052 | 0.0735 | 4.23 | 0.7041 | 1527 | 0.212 | 0.085 | 1.578 | 2.83 | 25.0 | 304 | 0.263 |
+| v2r_severe_depth_logreg_both_rel | 3176772 | 1.0 | 0.01442 | 0.0466 | 0.0403 | 0.0528 | 3.23 | 0.7583 | 1527 | 0.485 | 0.069 | 7.932 | 4.56 | 13.0 | 304 | 0.523 |
+| depth_vs_threshold | 3176772 | 1.0 | 0.01442 | 0.0442 | 0.0407 | 0.0482 | 3.07 | 0.7161 | 1527 | 0.545 | 0.084 | 7.739 | 3.442 | 11.0 | 304 | 0.595 |
+| rule:RV_300s:above | 3176772 | 1.0 | 0.01442 | 0.0264 | 0.0223 | 0.0319 | 1.83 | 0.6293 | 1527 | 0.282 | 0.037 | 6.798 | 5.123 | 12.0 | 304 | 0.296 |
 
 ### paired, all rows, all series
 
 | model | baseline | model_pr_auc | baseline_pr_auc | diff | ci_low | ci_high | share_model_better | verdict |
 |---|---|---|---|---|---|---|---|---|
-| v2r_severe_depth_xgboost_both_rel | depth_vs_threshold | 0.1054 | 0.0442 | 0.0611 | 0.0487 | 0.0786 | 1.0 | better |
-| v2r_severe_depth_xgboost_both_rel | clock | 0.1053 | 0.0597 | 0.0456 | 0.0355 | 0.0582 | 1.0 | better |
-| v2r_severe_depth_logreg_both_rel | depth_vs_threshold | 0.0464 | 0.0442 | 0.0022 | -0.0013 | 0.0058 | 0.88 | unclear |
-| v2r_severe_depth_logreg_both_rel | clock | 0.046 | 0.0597 | -0.0136 | -0.0273 | -0.004 | 0.0 | worse |
+| v2r_severe_depth_xgboost_both_rel | depth_vs_threshold | 0.1069 | 0.0442 | 0.0627 | 0.0501 | 0.0813 | 1.0 | better |
+| v2r_severe_depth_xgboost_both_rel | clock | 0.1069 | 0.0609 | 0.046 | 0.035 | 0.0576 | 1.0 | better |
+| v2r_severe_depth_logreg_both_rel | depth_vs_threshold | 0.0466 | 0.0442 | 0.0023 | -0.0013 | 0.0059 | 0.89 | unclear |
+| v2r_severe_depth_logreg_both_rel | clock | 0.0466 | 0.0609 | -0.0144 | -0.0285 | -0.0043 | 0.0 | worse |
 
 ### verdicts by venue and series (all rows): model vs depth_vs_threshold
 
 | model | binance | bybit | binance.BTCUSDT | binance.ETHUSDT | binance.SOLUSDT | bybit.BTCUSDT | bybit.ETHUSDT | bybit.SOLUSDT |
 |---|---|---|---|---|---|---|---|---|
 | v2r_severe_depth_xgboost_both_rel | better | better | better | better | better | better | better | better |
-| v2r_severe_depth_logreg_both_rel | unclear | unclear | better | better | unclear | unclear | unclear | unclear |
+| v2r_severe_depth_logreg_both_rel | unclear | unclear | better | better | unclear | worse | unclear | unclear |
 
 ### same alarm budget, all rows, all series (events caught / warning precision / false alarms per series-day)
 
 | scorer | 1.0 | 2.0 | 5.0 |
 |---|---|---|---|
-| v2r_severe_depth_xgboost_both_rel | 0.35 / 0.123 / 3.6 | 0.45 / 0.092 / 7.1 | 0.55 / 0.054 / 15.5 |
-| v2r_severe_depth_logreg_both_rel | 0.36 / 0.079 / 5.3 | 0.52 / 0.076 / 9.0 | 0.69 / 0.056 / 18.0 |
-| clock | 0.17 / 0.12 / 1.0 | 0.17 / 0.093 / 1.2 | 0.21 / 0.05 / 2.6 |
-| depth_vs_threshold | 0.61 / 0.087 / 8.3 | 0.71 / 0.072 / 13.9 | 0.82 / 0.049 / 28.0 |
-| rule:RV_300s:above | 0.16 / 0.054 / 2.1 | 0.22 / 0.046 / 3.6 | 0.34 / 0.037 / 7.3 |
+| v2r_severe_depth_xgboost_both_rel | 0.25 / 0.151 / 1.7 | 0.35 / 0.117 / 3.4 | 0.45 / 0.067 / 8.1 |
+| v2r_severe_depth_logreg_both_rel | 0.2 / 0.087 / 2.2 | 0.32 / 0.085 / 4.1 | 0.53 / 0.068 / 8.9 |
+| clock | 0.17 / 0.128 / 0.9 | 0.19 / 0.107 / 1.2 | 0.25 / 0.06 / 2.7 |
+| depth_vs_threshold | 0.27 / 0.117 / 2.0 | 0.45 / 0.104 / 4.5 | 0.6 / 0.068 / 11.1 |
+| rule:RV_300s:above | 0.14 / 0.054 / 2.1 | 0.2 / 0.045 / 3.6 | 0.32 / 0.039 / 7.3 |
 
 ## unscheduled rows, all series
 
 | scorer | rows | coverage | base_rate | pr_auc | pr_auc_ci_low | pr_auc_ci_high | lift | roc_auc | n_events | event_recall | warning_precision | false_alarms_per_series_day | pct_time_in_warning | lead_median_min | n_long_events | long_event_recall |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| v2r_severe_depth_xgboost_both_rel | 2914868 | 1.0 | 0.00918 | 0.0358 | 0.0284 | 0.0462 | 3.9 | 0.7195 | 987 | 0.289 | 0.06 | 3.941 | 0.857 | 13.0 | 187 | 0.364 |
-| v2r_severe_depth_logreg_both_rel | 2914868 | 1.0 | 0.00918 | 0.0349 | 0.0298 | 0.0406 | 3.8 | 0.7677 | 987 | 0.61 | 0.043 | 12.833 | 3.825 | 17.0 | 187 | 0.69 |
-| depth_vs_threshold | 2914868 | 0.98 | 0.00918 | 0.032 | 0.028 | 0.0363 | 3.49 | 0.7267 | 987 | 0.713 | 0.041 | 17.384 | 2.939 | 17.0 | 187 | 0.781 |
-| rule:RV_300s:above | 2914868 | 1.0 | 0.00918 | 0.0183 | 0.0148 | 0.0234 | 1.99 | 0.6186 | 987 | 0.343 | 0.025 | 7.247 | 6.787 | 12.0 | 187 | 0.326 |
-| clock | 2914868 | 1.0 | 0.00918 | 0.0123 | 0.0104 | 0.0145 | 1.34 | 0.5768 | 987 | 0.019 | 0.067 | 0.104 | 0.025 | 4.0 | 187 | 0.011 |
+| v2r_severe_depth_xgboost_both_rel | 2856175 | 1.0 | 0.00937 | 0.0359 | 0.0285 | 0.0462 | 3.84 | 0.7163 | 987 | 0.169 | 0.058 | 2.336 | 1.079 | 15.0 | 187 | 0.23 |
+| v2r_severe_depth_logreg_both_rel | 2856175 | 1.0 | 0.00937 | 0.0356 | 0.0302 | 0.0414 | 3.8 | 0.7659 | 987 | 0.455 | 0.053 | 7.061 | 3.969 | 14.0 | 187 | 0.551 |
+| depth_vs_threshold | 2856175 | 1.0 | 0.00937 | 0.032 | 0.028 | 0.0363 | 3.42 | 0.7266 | 987 | 0.473 | 0.061 | 6.804 | 2.999 | 12.0 | 187 | 0.556 |
+| rule:RV_300s:above | 2856175 | 1.0 | 0.00937 | 0.02 | 0.0161 | 0.0256 | 2.14 | 0.6244 | 987 | 0.296 | 0.029 | 6.529 | 4.722 | 13.0 | 187 | 0.316 |
+| clock | 2856175 | 1.0 | 0.00937 | 0.0126 | 0.0106 | 0.0147 | 1.35 | 0.5759 | 987 | 0.0 | 0.0 | 0.024 | 0.025 | nan | 187 | 0.0 |
 
 ### paired, unscheduled rows, all series
 
 | model | baseline | model_pr_auc | baseline_pr_auc | diff | ci_low | ci_high | share_model_better | verdict |
 |---|---|---|---|---|---|---|---|---|
-| v2r_severe_depth_xgboost_both_rel | depth_vs_threshold | 0.0359 | 0.032 | 0.0039 | -0.0022 | 0.0106 | 0.84 | unclear |
-| v2r_severe_depth_xgboost_both_rel | clock | 0.0358 | 0.0123 | 0.0235 | 0.0167 | 0.0322 | 1.0 | better |
-| v2r_severe_depth_logreg_both_rel | depth_vs_threshold | 0.0353 | 0.032 | 0.0033 | -0.0004 | 0.0074 | 0.96 | unclear |
-| v2r_severe_depth_logreg_both_rel | clock | 0.0349 | 0.0123 | 0.0226 | 0.0181 | 0.0279 | 1.0 | better |
+| v2r_severe_depth_xgboost_both_rel | depth_vs_threshold | 0.0359 | 0.032 | 0.0039 | -0.0023 | 0.0117 | 0.86 | unclear |
+| v2r_severe_depth_xgboost_both_rel | clock | 0.0359 | 0.0126 | 0.0233 | 0.0162 | 0.0321 | 1.0 | better |
+| v2r_severe_depth_logreg_both_rel | depth_vs_threshold | 0.0356 | 0.032 | 0.0036 | -0.0003 | 0.0078 | 0.96 | unclear |
+| v2r_severe_depth_logreg_both_rel | clock | 0.0356 | 0.0126 | 0.023 | 0.0183 | 0.0282 | 1.0 | better |
 
 ### verdicts by venue and series (unscheduled rows): model vs depth_vs_threshold
 
 | model | binance | bybit | binance.BTCUSDT | binance.ETHUSDT | binance.SOLUSDT | bybit.BTCUSDT | bybit.ETHUSDT | bybit.SOLUSDT |
 |---|---|---|---|---|---|---|---|---|
-| v2r_severe_depth_xgboost_both_rel | unclear | unclear | unclear | better | unclear | unclear | unclear | unclear |
+| v2r_severe_depth_xgboost_both_rel | unclear | unclear | better | better | unclear | unclear | unclear | unclear |
 | v2r_severe_depth_logreg_both_rel | unclear | unclear | unclear | better | unclear | unclear | unclear | unclear |
 
 ### same alarm budget, unscheduled rows, all series (events caught / warning precision / false alarms per series-day)
 
 | scorer | 1.0 | 2.0 | 5.0 |
 |---|---|---|---|
-| v2r_severe_depth_xgboost_both_rel | 0.36 / 0.061 / 5.0 | 0.46 / 0.049 / 8.7 | 0.58 / 0.033 / 17.3 |
-| v2r_severe_depth_logreg_both_rel | 0.39 / 0.061 / 4.7 | 0.52 / 0.054 / 8.1 | 0.66 / 0.038 / 16.3 |
-| clock | 0.07 / 0.028 / 1.0 | 0.09 / 0.021 / 1.8 | 0.16 / 0.02 / 3.5 |
-| depth_vs_threshold | 0.57 / 0.064 / 7.4 | 0.67 / 0.05 / 12.7 | 0.77 / 0.032 / 25.9 |
-| rule:RV_300s:above | 0.19 / 0.045 / 1.9 | 0.26 / 0.038 / 3.3 | 0.36 / 0.029 / 6.8 |
+| v2r_severe_depth_xgboost_both_rel | 0.22 / 0.075 / 2.4 | 0.31 / 0.057 / 4.4 | 0.45 / 0.04 / 9.7 |
+| v2r_severe_depth_logreg_both_rel | 0.22 / 0.068 / 2.2 | 0.34 / 0.062 / 4.0 | 0.51 / 0.048 / 9.0 |
+| clock | 0.06 / 0.027 / 1.1 | 0.08 / 0.024 / 1.8 | 0.16 / 0.021 / 4.0 |
+| depth_vs_threshold | 0.27 / 0.092 / 2.1 | 0.41 / 0.072 / 4.5 | 0.56 / 0.045 / 11.2 |
+| rule:RV_300s:above | 0.17 / 0.044 / 2.1 | 0.23 / 0.037 / 3.7 | 0.34 / 0.03 / 7.5 |

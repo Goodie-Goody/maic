@@ -7,184 +7,84 @@ PR-AUC with 95% CI from a 1-day block bootstrap. Paired = same rows, same resamp
 
 | scorer | rows | coverage | base_rate | pr_auc | pr_auc_ci_low | pr_auc_ci_high | lift | roc_auc | n_events | event_recall | warning_precision | false_alarms_per_series_day | pct_time_in_warning | lead_median_min | n_long_events | long_event_recall |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| v2_xgboost_both_rel | 3228124 | 1.0 | 0.0231 | 0.1497 | 0.1351 | 0.1669 | 6.48 | 0.7807 | 2486 | 0.424 | 0.119 | 7.756 | 2.303 | 20.0 | 509 | 0.501 |
-| v2_xgboost_book_rel | 3228124 | 1.0 | 0.0231 | 0.1405 | 0.1271 | 0.158 | 6.08 | 0.7723 | 2486 | 0.458 | 0.1 | 11.242 | 3.097 | 22.0 | 509 | 0.503 |
-| v2_xgboost_trade_rel | 3228124 | 1.0 | 0.0231 | 0.1255 | 0.1146 | 0.1413 | 5.43 | 0.7505 | 2486 | 0.348 | 0.096 | 6.599 | 2.84 | 21.0 | 509 | 0.444 |
-| v2_xgboost_trade | 3228124 | 1.0 | 0.0231 | 0.1141 | 0.1019 | 0.1294 | 4.94 | 0.7237 | 2486 | 0.306 | 0.085 | 6.281 | 2.947 | 22.0 | 509 | 0.411 |
-| v2_xgboost_both | 3228124 | 1.0 | 0.0231 | 0.0952 | 0.0848 | 0.1074 | 4.12 | 0.7081 | 2486 | 0.325 | 0.079 | 8.123 | 3.521 | 22.0 | 509 | 0.415 |
-| v2_xgboost_book | 3228124 | 1.0 | 0.0231 | 0.0944 | 0.0838 | 0.1061 | 4.09 | 0.6929 | 2486 | 0.274 | 0.071 | 8.487 | 3.681 | 23.0 | 509 | 0.308 |
-| clock | 3228124 | 1.0 | 0.0231 | 0.0875 | 0.0789 | 0.0996 | 3.79 | 0.7015 | 2486 | 0.168 | 0.089 | 1.679 | 3.648 | 25.0 | 509 | 0.224 |
-| v2_lstm_both_rel | 3228124 | 1.0 | 0.0231 | 0.08 | 0.0732 | 0.0866 | 3.46 | 0.7376 | 2486 | 0.406 | 0.084 | 8.088 | 4.143 | 18.0 | 509 | 0.422 |
-| v2_logreg_both_rel | 3228124 | 1.0 | 0.0231 | 0.0659 | 0.059 | 0.072 | 2.85 | 0.7521 | 2486 | 0.713 | 0.072 | 24.268 | 7.198 | 18.0 | 509 | 0.737 |
-| v2_logreg_book_rel | 3228124 | 1.0 | 0.0231 | 0.064 | 0.0579 | 0.0688 | 2.77 | 0.7458 | 2486 | 0.728 | 0.068 | 28.955 | 7.228 | 20.0 | 509 | 0.752 |
-| depth_vs_threshold | 3228124 | 0.997 | 0.0231 | 0.0626 | 0.057 | 0.0675 | 2.71 | 0.7189 | 2486 | 0.849 | 0.067 | 36.965 | 6.478 | 21.0 | 509 | 0.88 |
-| v2_logreg_trade_rel | 3228124 | 1.0 | 0.0231 | 0.0522 | 0.0457 | 0.0596 | 2.26 | 0.7104 | 2486 | 0.487 | 0.05 | 19.218 | 10.393 | 17.0 | 509 | 0.513 |
-| v2_logreg_trade | 3228124 | 1.0 | 0.0231 | 0.0447 | 0.0391 | 0.051 | 1.93 | 0.6776 | 2486 | 0.506 | 0.044 | 24.304 | 12.981 | 19.0 | 509 | 0.552 |
-| v2_logreg_both | 3228124 | 1.0 | 0.0231 | 0.0418 | 0.0364 | 0.0483 | 1.81 | 0.6662 | 2486 | 0.51 | 0.043 | 26.432 | 12.197 | 18.0 | 509 | 0.521 |
-| hmm | 3228124 | 1.0 | 0.0231 | 0.04 | 0.0346 | 0.0463 | 1.73 | 0.6274 | 2486 | 0.459 | 0.041 | 15.366 | 12.737 | 15.0 | 509 | 0.475 |
-| v2_logreg_book | 3228124 | 1.0 | 0.0231 | 0.037 | 0.0329 | 0.0408 | 1.6 | 0.6403 | 2486 | 0.52 | 0.039 | 38.323 | 12.633 | 23.0 | 509 | 0.554 |
-| rule:RV_300s:above | 3228124 | 1.0 | 0.0231 | 0.0349 | 0.0303 | 0.0402 | 1.51 | 0.6034 | 2486 | 0.368 | 0.041 | 12.379 | 11.258 | 15.0 | 509 | 0.348 |
+| v2_xgboost_both_rel | 3218257 | 1.0 | 0.02317 | 0.1475 | 0.1335 | 0.1654 | 6.37 | 0.7798 | 2486 | 0.341 | 0.136 | 4.513 | 2.776 | 21.0 | 509 | 0.426 |
+| clock | 3218257 | 1.0 | 0.02317 | 0.0878 | 0.0794 | 0.0998 | 3.79 | 0.7014 | 2486 | 0.195 | 0.108 | 1.788 | 3.665 | 27.0 | 509 | 0.257 |
+| v2_lstm_both_rel | 3218257 | 1.0 | 0.02317 | 0.0818 | 0.075 | 0.0881 | 3.53 | 0.7384 | 2486 | 0.364 | 0.09 | 6.148 | 4.464 | 17.0 | 509 | 0.409 |
+| v2_logreg_both_rel | 3218257 | 1.0 | 0.02317 | 0.0658 | 0.0589 | 0.0717 | 2.84 | 0.7518 | 2486 | 0.551 | 0.081 | 12.861 | 7.547 | 15.0 | 509 | 0.574 |
+| depth_vs_threshold | 3218257 | 1.0 | 0.02317 | 0.0626 | 0.057 | 0.0675 | 2.7 | 0.7189 | 2486 | 0.631 | 0.088 | 14.694 | 6.498 | 15.0 | 509 | 0.65 |
+| hmm | 3218257 | 1.0 | 0.02317 | 0.0398 | 0.0346 | 0.0458 | 1.72 | 0.6249 | 2486 | 0.449 | 0.045 | 14.899 | 13.058 | 15.0 | 509 | 0.458 |
+| rule:RV_300s:above | 3218257 | 1.0 | 0.02317 | 0.0354 | 0.0307 | 0.0408 | 1.53 | 0.6048 | 2486 | 0.331 | 0.041 | 11.921 | 10.814 | 15.0 | 509 | 0.308 |
 
 ### paired, all rows, all series
 
 | model | baseline | model_pr_auc | baseline_pr_auc | diff | ci_low | ci_high | share_model_better | verdict |
 |---|---|---|---|---|---|---|---|---|
-| v2_logreg_trade | depth_vs_threshold | 0.0449 | 0.0626 | -0.0177 | -0.022 | -0.0128 | 0.0 | worse |
-| v2_logreg_trade | clock | 0.0447 | 0.0875 | -0.0428 | -0.0534 | -0.033 | 0.0 | worse |
-| v2_logreg_book | depth_vs_threshold | 0.0373 | 0.0626 | -0.0253 | -0.0284 | -0.022 | 0.0 | worse |
-| v2_logreg_book | clock | 0.037 | 0.0875 | -0.0505 | -0.0604 | -0.0421 | 0.0 | worse |
-| v2_logreg_both | depth_vs_threshold | 0.0426 | 0.0626 | -0.02 | -0.0237 | -0.0156 | 0.0 | worse |
-| v2_logreg_both | clock | 0.0418 | 0.0875 | -0.0456 | -0.0566 | -0.0374 | 0.0 | worse |
-| v2_xgboost_trade | depth_vs_threshold | 0.1151 | 0.0626 | 0.0525 | 0.0416 | 0.0651 | 1.0 | better |
-| v2_xgboost_trade | clock | 0.1141 | 0.0875 | 0.0266 | 0.0202 | 0.0338 | 1.0 | better |
-| v2_xgboost_book | depth_vs_threshold | 0.0949 | 0.0626 | 0.0324 | 0.0218 | 0.0438 | 1.0 | better |
-| v2_xgboost_book | clock | 0.0944 | 0.0875 | 0.0069 | -0.0012 | 0.0135 | 0.97 | unclear |
-| v2_xgboost_both | depth_vs_threshold | 0.0961 | 0.0626 | 0.0335 | 0.0245 | 0.0432 | 1.0 | better |
-| v2_xgboost_both | clock | 0.0952 | 0.0875 | 0.0077 | 0.0002 | 0.0156 | 0.97 | better |
-| v2_logreg_trade_rel | depth_vs_threshold | 0.0523 | 0.0626 | -0.0103 | -0.0142 | -0.0057 | 0.0 | worse |
-| v2_logreg_trade_rel | clock | 0.0522 | 0.0875 | -0.0353 | -0.0466 | -0.0261 | 0.0 | worse |
-| v2_logreg_book_rel | depth_vs_threshold | 0.0641 | 0.0626 | 0.0015 | -0.001 | 0.0041 | 0.89 | unclear |
-| v2_logreg_book_rel | clock | 0.064 | 0.0875 | -0.0235 | -0.0334 | -0.0148 | 0.0 | worse |
-| v2_logreg_both_rel | depth_vs_threshold | 0.066 | 0.0626 | 0.0035 | 0.0009 | 0.0062 | 0.99 | better |
-| v2_logreg_both_rel | clock | 0.0659 | 0.0875 | -0.0215 | -0.032 | -0.0122 | 0.0 | worse |
-| v2_xgboost_trade_rel | depth_vs_threshold | 0.1262 | 0.0626 | 0.0636 | 0.0524 | 0.0768 | 1.0 | better |
-| v2_xgboost_trade_rel | clock | 0.1255 | 0.0875 | 0.0381 | 0.0305 | 0.0447 | 1.0 | better |
-| v2_xgboost_book_rel | depth_vs_threshold | 0.1405 | 0.0626 | 0.0779 | 0.0653 | 0.0952 | 1.0 | better |
-| v2_xgboost_book_rel | clock | 0.1405 | 0.0875 | 0.053 | 0.0441 | 0.0616 | 1.0 | better |
-| v2_xgboost_both_rel | depth_vs_threshold | 0.1497 | 0.0626 | 0.0871 | 0.0751 | 0.1047 | 1.0 | better |
-| v2_xgboost_both_rel | clock | 0.1497 | 0.0875 | 0.0622 | 0.0535 | 0.0721 | 1.0 | better |
-| v2_lstm_both_rel | depth_vs_threshold | 0.0801 | 0.0626 | 0.0176 | 0.0121 | 0.0243 | 1.0 | better |
-| v2_lstm_both_rel | clock | 0.08 | 0.0875 | -0.0075 | -0.0169 | 0.0008 | 0.08 | unclear |
+| v2_xgboost_both_rel | depth_vs_threshold | 0.1475 | 0.0626 | 0.0849 | 0.0735 | 0.1008 | 1.0 | better |
+| v2_xgboost_both_rel | clock | 0.1475 | 0.0878 | 0.0597 | 0.0506 | 0.0691 | 1.0 | better |
+| v2_logreg_both_rel | depth_vs_threshold | 0.0658 | 0.0626 | 0.0032 | 0.0006 | 0.0059 | 0.99 | better |
+| v2_logreg_both_rel | clock | 0.0658 | 0.0878 | -0.022 | -0.0325 | -0.0127 | 0.0 | worse |
+| v2_lstm_both_rel | depth_vs_threshold | 0.0818 | 0.0626 | 0.0192 | 0.0142 | 0.0262 | 1.0 | better |
+| v2_lstm_both_rel | clock | 0.0818 | 0.0878 | -0.006 | -0.0148 | 0.0027 | 0.11 | unclear |
 
 ### verdicts by venue and series (all rows): model vs depth_vs_threshold
 
 | model | binance | bybit | binance.BTCUSDT | binance.ETHUSDT | binance.SOLUSDT | bybit.BTCUSDT | bybit.ETHUSDT | bybit.SOLUSDT |
 |---|---|---|---|---|---|---|---|---|
-| v2_logreg_trade | worse | worse | worse | worse | worse | worse | worse | worse |
-| v2_logreg_book | worse | worse | worse | worse | worse | worse | worse | worse |
-| v2_logreg_both | worse | worse | worse | worse | worse | worse | worse | worse |
-| v2_xgboost_trade | better | better | unclear | unclear | better | unclear | unclear | better |
-| v2_xgboost_book | better | better | unclear | unclear | better | unclear | worse | better |
-| v2_xgboost_both | better | better | unclear | unclear | better | unclear | unclear | better |
-| v2_logreg_trade_rel | worse | worse | unclear | unclear | worse | worse | worse | worse |
-| v2_logreg_book_rel | unclear | unclear | unclear | unclear | unclear | worse | unclear | better |
-| v2_logreg_both_rel | better | unclear | unclear | better | unclear | worse | unclear | better |
-| v2_xgboost_trade_rel | better | better | unclear | better | better | unclear | unclear | better |
-| v2_xgboost_book_rel | better | better | better | better | better | better | better | better |
 | v2_xgboost_both_rel | better | better | better | better | better | better | better | better |
+| v2_logreg_both_rel | better | unclear | unclear | better | unclear | worse | unclear | better |
 | v2_lstm_both_rel | better | better | unclear | unclear | better | unclear | unclear | better |
 
 ### same alarm budget, all rows, all series (events caught / warning precision / false alarms per series-day)
 
 | scorer | 1.0 | 2.0 | 5.0 |
 |---|---|---|---|
-| v2_logreg_trade | 0.2 / 0.07 / 4.5 | 0.3 / 0.066 / 7.4 | 0.45 / 0.057 / 14.6 |
-| v2_logreg_book | 0.25 / 0.061 / 8.0 | 0.33 / 0.056 / 13.4 | 0.44 / 0.047 / 24.6 |
-| v2_logreg_both | 0.22 / 0.075 / 5.0 | 0.32 / 0.071 / 8.3 | 0.45 / 0.057 / 16.4 |
-| v2_xgboost_trade | 0.18 / 0.167 / 1.6 | 0.28 / 0.114 / 4.1 | 0.4 / 0.069 / 10.7 |
-| v2_xgboost_book | 0.17 / 0.166 / 2.0 | 0.23 / 0.108 / 4.5 | 0.31 / 0.064 / 11.0 |
-| v2_xgboost_both | 0.19 / 0.17 / 1.9 | 0.27 / 0.112 / 4.5 | 0.38 / 0.065 / 11.2 |
-| v2_logreg_trade_rel | 0.19 / 0.081 / 3.6 | 0.28 / 0.077 / 6.3 | 0.41 / 0.063 / 12.5 |
-| v2_logreg_book_rel | 0.34 / 0.097 / 6.7 | 0.49 / 0.097 / 11.3 | 0.68 / 0.078 / 22.4 |
-| v2_logreg_both_rel | 0.32 / 0.101 / 5.8 | 0.47 / 0.1 / 9.8 | 0.66 / 0.082 / 19.2 |
-| v2_xgboost_trade_rel | 0.22 / 0.184 / 1.9 | 0.31 / 0.116 / 4.5 | 0.44 / 0.074 / 11.5 |
-| v2_xgboost_book_rel | 0.27 / 0.188 / 3.0 | 0.38 / 0.126 / 7.0 | 0.54 / 0.08 / 18.2 |
-| v2_xgboost_both_rel | 0.3 / 0.188 / 3.0 | 0.42 / 0.13 / 6.7 | 0.57 / 0.081 / 16.8 |
-| v2_lstm_both_rel | 0.26 / 0.137 / 2.8 | 0.33 / 0.109 / 5.0 | 0.44 / 0.077 / 9.4 |
-| clock | 0.13 / 0.163 / 0.8 | 0.15 / 0.136 / 1.1 | 0.15 / 0.06 / 2.4 |
-| depth_vs_threshold | 0.56 / 0.106 / 9.3 | 0.7 / 0.099 / 15.4 | 0.82 / 0.075 / 30.4 |
-| rule:RV_300s:above | 0.12 / 0.062 / 2.3 | 0.19 / 0.059 / 3.8 | 0.3 / 0.051 / 7.5 |
-| hmm | 0.28 / 0.062 / 8.0 | 0.35 / 0.063 / 11.1 | 0.47 / 0.061 / 17.5 |
+| v2_xgboost_both_rel | 0.21 / 0.229 / 1.4 | 0.29 / 0.16 / 3.2 | 0.45 / 0.098 / 8.4 |
+| v2_logreg_both_rel | 0.16 / 0.103 / 2.3 | 0.27 / 0.108 / 4.2 | 0.47 / 0.093 / 9.3 |
+| v2_lstm_both_rel | 0.19 / 0.149 / 1.8 | 0.27 / 0.118 / 3.3 | 0.38 / 0.084 / 6.9 |
+| clock | 0.13 / 0.174 / 0.8 | 0.16 / 0.147 / 1.1 | 0.16 / 0.071 / 2.4 |
+| depth_vs_threshold | 0.17 / 0.139 / 1.5 | 0.36 / 0.13 / 4.3 | 0.58 / 0.099 / 11.4 |
+| rule:RV_300s:above | 0.11 / 0.061 / 2.2 | 0.16 / 0.056 / 3.7 | 0.27 / 0.051 / 7.4 |
+| hmm | 0.1 / 0.057 / 2.3 | 0.2 / 0.061 / 4.8 | 0.38 / 0.059 / 11.4 |
 
 ## unscheduled rows, all series
 
 | scorer | rows | coverage | base_rate | pr_auc | pr_auc_ci_low | pr_auc_ci_high | lift | roc_auc | n_events | event_recall | warning_precision | false_alarms_per_series_day | pct_time_in_warning | lead_median_min | n_long_events | long_event_recall |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| v2_xgboost_both_rel | 2904752 | 1.0 | 0.01556 | 0.0507 | 0.0417 | 0.0604 | 3.26 | 0.7269 | 1678 | 0.25 | 0.089 | 3.579 | 0.653 | 11.0 | 303 | 0.337 |
-| v2_logreg_both_rel | 2904752 | 1.0 | 0.01556 | 0.049 | 0.0423 | 0.0559 | 3.15 | 0.7557 | 1678 | 0.658 | 0.052 | 20.273 | 6.371 | 17.0 | 303 | 0.71 |
-| depth_vs_threshold | 2904752 | 0.997 | 0.01556 | 0.0467 | 0.0412 | 0.052 | 3.0 | 0.7307 | 1678 | 0.791 | 0.049 | 31.647 | 5.863 | 21.0 | 303 | 0.842 |
-| v2_xgboost_book_rel | 2904752 | 1.0 | 0.01556 | 0.0453 | 0.0374 | 0.0549 | 2.91 | 0.7131 | 1678 | 0.29 | 0.075 | 6.025 | 1.07 | 17.0 | 303 | 0.337 |
-| v2_logreg_book_rel | 2904752 | 1.0 | 0.01556 | 0.0442 | 0.0384 | 0.05 | 2.84 | 0.7421 | 1678 | 0.662 | 0.048 | 24.237 | 6.33 | 19.0 | 303 | 0.706 |
-| v2_logreg_trade_rel | 2904752 | 1.0 | 0.01556 | 0.0403 | 0.0341 | 0.0485 | 2.59 | 0.7124 | 1678 | 0.473 | 0.036 | 16.525 | 9.715 | 14.0 | 303 | 0.548 |
-| v2_xgboost_trade_rel | 2904752 | 1.0 | 0.01556 | 0.0388 | 0.0315 | 0.0455 | 2.49 | 0.6799 | 1678 | 0.178 | 0.068 | 2.737 | 0.603 | 9.0 | 303 | 0.257 |
-| v2_lstm_both_rel | 2904752 | 1.0 | 0.01556 | 0.0378 | 0.0317 | 0.0431 | 2.43 | 0.7101 | 1678 | 0.33 | 0.057 | 6.371 | 3.163 | 15.0 | 303 | 0.386 |
-| v2_logreg_trade | 2904752 | 1.0 | 0.01556 | 0.0338 | 0.0282 | 0.041 | 2.17 | 0.6721 | 1678 | 0.486 | 0.031 | 20.685 | 12.057 | 16.0 | 303 | 0.578 |
-| hmm | 2904752 | 1.0 | 0.01556 | 0.0331 | 0.0274 | 0.0394 | 2.13 | 0.6752 | 1678 | 0.482 | 0.033 | 13.603 | 11.951 | 14.0 | 303 | 0.558 |
-| v2_logreg_both | 2904752 | 1.0 | 0.01556 | 0.0312 | 0.0264 | 0.0379 | 2.01 | 0.6685 | 1678 | 0.483 | 0.03 | 22.488 | 11.282 | 16.0 | 303 | 0.561 |
-| v2_xgboost_trade | 2904752 | 1.0 | 0.01556 | 0.0296 | 0.0254 | 0.0352 | 1.9 | 0.6386 | 1678 | 0.138 | 0.057 | 2.641 | 0.598 | 13.0 | 303 | 0.182 |
-| v2_xgboost_both | 2904752 | 1.0 | 0.01556 | 0.0284 | 0.0239 | 0.034 | 1.83 | 0.6349 | 1678 | 0.177 | 0.048 | 4.349 | 1.168 | 13.0 | 303 | 0.234 |
-| rule:RV_300s:above | 2904752 | 1.0 | 0.01556 | 0.0254 | 0.0215 | 0.0308 | 1.63 | 0.6002 | 1678 | 0.381 | 0.032 | 10.975 | 10.67 | 14.0 | 303 | 0.376 |
-| v2_xgboost_book | 2904752 | 1.0 | 0.01556 | 0.0244 | 0.0209 | 0.0285 | 1.57 | 0.6053 | 1678 | 0.11 | 0.04 | 4.458 | 1.097 | 19.5 | 303 | 0.096 |
-| v2_logreg_book | 2904752 | 1.0 | 0.01556 | 0.024 | 0.0204 | 0.0275 | 1.54 | 0.6177 | 1678 | 0.468 | 0.025 | 33.104 | 11.645 | 20.0 | 303 | 0.508 |
-| clock | 2904752 | 1.0 | 0.01556 | 0.0226 | 0.0198 | 0.026 | 1.45 | 0.5844 | 1678 | 0.017 | 0.127 | 0.079 | 0.008 | 4.0 | 303 | 0.017 |
+| v2_xgboost_both_rel | 2895913 | 1.0 | 0.01561 | 0.0505 | 0.0416 | 0.0599 | 3.23 | 0.7259 | 1678 | 0.16 | 0.102 | 2.039 | 0.879 | 13.0 | 303 | 0.241 |
+| v2_logreg_both_rel | 2895913 | 1.0 | 0.01561 | 0.0489 | 0.0423 | 0.0558 | 3.13 | 0.7558 | 1678 | 0.499 | 0.06 | 11.835 | 6.701 | 15.0 | 303 | 0.561 |
+| depth_vs_threshold | 2895913 | 1.0 | 0.01561 | 0.0467 | 0.0412 | 0.052 | 2.99 | 0.7307 | 1678 | 0.575 | 0.066 | 13.57 | 5.881 | 16.0 | 303 | 0.617 |
+| v2_lstm_both_rel | 2895913 | 1.0 | 0.01561 | 0.0387 | 0.0329 | 0.0448 | 2.48 | 0.7065 | 1678 | 0.277 | 0.059 | 5.277 | 3.415 | 14.0 | 303 | 0.34 |
+| hmm | 2895913 | 1.0 | 0.01561 | 0.0329 | 0.0274 | 0.0387 | 2.11 | 0.6708 | 1678 | 0.47 | 0.036 | 14.604 | 12.199 | 14.0 | 303 | 0.531 |
+| rule:RV_300s:above | 2895913 | 1.0 | 0.01561 | 0.0259 | 0.022 | 0.0314 | 1.66 | 0.6016 | 1678 | 0.336 | 0.032 | 11.729 | 10.225 | 14.0 | 303 | 0.34 |
+| clock | 2895913 | 1.0 | 0.01561 | 0.0226 | 0.0199 | 0.0261 | 1.45 | 0.5843 | 1678 | 0.0 | nan | 0.0 | 0.008 | nan | 303 | 0.0 |
 
 ### paired, unscheduled rows, all series
 
 | model | baseline | model_pr_auc | baseline_pr_auc | diff | ci_low | ci_high | share_model_better | verdict |
 |---|---|---|---|---|---|---|---|---|
-| v2_logreg_trade | depth_vs_threshold | 0.034 | 0.0467 | -0.0127 | -0.017 | -0.0073 | 0.0 | worse |
-| v2_logreg_trade | clock | 0.0338 | 0.0226 | 0.0113 | 0.0072 | 0.0171 | 1.0 | better |
-| v2_logreg_book | depth_vs_threshold | 0.0242 | 0.0467 | -0.0224 | -0.0262 | -0.0189 | 0.0 | worse |
-| v2_logreg_book | clock | 0.024 | 0.0226 | 0.0015 | -0.0009 | 0.0038 | 0.89 | unclear |
-| v2_logreg_both | depth_vs_threshold | 0.0318 | 0.0467 | -0.0148 | -0.0182 | -0.0099 | 0.0 | worse |
-| v2_logreg_both | clock | 0.0312 | 0.0226 | 0.0086 | 0.0051 | 0.013 | 1.0 | better |
-| v2_xgboost_trade | depth_vs_threshold | 0.0297 | 0.0467 | -0.0169 | -0.0203 | -0.0132 | 0.0 | worse |
-| v2_xgboost_trade | clock | 0.0296 | 0.0226 | 0.0071 | 0.0045 | 0.01 | 1.0 | better |
-| v2_xgboost_book | depth_vs_threshold | 0.0245 | 0.0467 | -0.0222 | -0.0257 | -0.0187 | 0.0 | worse |
-| v2_xgboost_book | clock | 0.0244 | 0.0226 | 0.0018 | -0.0003 | 0.0037 | 0.95 | unclear |
-| v2_xgboost_both | depth_vs_threshold | 0.0286 | 0.0467 | -0.018 | -0.0216 | -0.014 | 0.0 | worse |
-| v2_xgboost_both | clock | 0.0284 | 0.0226 | 0.0059 | 0.0023 | 0.0091 | 1.0 | better |
-| v2_logreg_trade_rel | depth_vs_threshold | 0.0404 | 0.0467 | -0.0062 | -0.0104 | -0.0005 | 0.02 | worse |
-| v2_logreg_trade_rel | clock | 0.0403 | 0.0226 | 0.0178 | 0.0126 | 0.0234 | 1.0 | better |
-| v2_logreg_book_rel | depth_vs_threshold | 0.0442 | 0.0467 | -0.0024 | -0.0054 | 0.0003 | 0.06 | unclear |
-| v2_logreg_book_rel | clock | 0.0442 | 0.0226 | 0.0216 | 0.0168 | 0.0264 | 1.0 | better |
-| v2_logreg_both_rel | depth_vs_threshold | 0.0491 | 0.0467 | 0.0024 | -0.0007 | 0.0062 | 0.92 | unclear |
-| v2_logreg_both_rel | clock | 0.049 | 0.0226 | 0.0264 | 0.0204 | 0.0315 | 1.0 | better |
-| v2_xgboost_trade_rel | depth_vs_threshold | 0.0389 | 0.0467 | -0.0078 | -0.0119 | -0.0021 | 0.0 | worse |
-| v2_xgboost_trade_rel | clock | 0.0388 | 0.0226 | 0.0162 | 0.0114 | 0.0219 | 1.0 | better |
-| v2_xgboost_book_rel | depth_vs_threshold | 0.0453 | 0.0467 | -0.0013 | -0.0057 | 0.0037 | 0.38 | unclear |
-| v2_xgboost_book_rel | clock | 0.0453 | 0.0226 | 0.0228 | 0.0167 | 0.0296 | 1.0 | better |
-| v2_xgboost_both_rel | depth_vs_threshold | 0.0507 | 0.0467 | 0.0041 | -0.0018 | 0.0107 | 0.9 | unclear |
-| v2_xgboost_both_rel | clock | 0.0507 | 0.0226 | 0.0282 | 0.0208 | 0.0364 | 1.0 | better |
-| v2_lstm_both_rel | depth_vs_threshold | 0.0379 | 0.0467 | -0.0088 | -0.0117 | -0.0052 | 0.0 | worse |
-| v2_lstm_both_rel | clock | 0.0378 | 0.0226 | 0.0152 | 0.011 | 0.0192 | 1.0 | better |
+| v2_xgboost_both_rel | depth_vs_threshold | 0.0505 | 0.0467 | 0.0038 | -0.0018 | 0.0097 | 0.9 | unclear |
+| v2_xgboost_both_rel | clock | 0.0505 | 0.0226 | 0.0279 | 0.0204 | 0.0353 | 1.0 | better |
+| v2_logreg_both_rel | depth_vs_threshold | 0.0489 | 0.0467 | 0.0023 | -0.0007 | 0.006 | 0.92 | unclear |
+| v2_logreg_both_rel | clock | 0.0489 | 0.0226 | 0.0263 | 0.0205 | 0.0315 | 1.0 | better |
+| v2_lstm_both_rel | depth_vs_threshold | 0.0387 | 0.0467 | -0.008 | -0.0108 | -0.0047 | 0.0 | worse |
+| v2_lstm_both_rel | clock | 0.0387 | 0.0226 | 0.0161 | 0.0115 | 0.0203 | 1.0 | better |
 
 ### verdicts by venue and series (unscheduled rows): model vs depth_vs_threshold
 
 | model | binance | bybit | binance.BTCUSDT | binance.ETHUSDT | binance.SOLUSDT | bybit.BTCUSDT | bybit.ETHUSDT | bybit.SOLUSDT |
 |---|---|---|---|---|---|---|---|---|
-| v2_logreg_trade | worse | worse | worse | unclear | worse | worse | worse | worse |
-| v2_logreg_book | worse | worse | worse | worse | worse | worse | worse | worse |
-| v2_logreg_both | worse | worse | worse | unclear | worse | worse | worse | unclear |
-| v2_xgboost_trade | worse | worse | worse | worse | worse | worse | worse | worse |
-| v2_xgboost_book | worse | worse | worse | worse | worse | worse | worse | worse |
-| v2_xgboost_both | worse | worse | worse | worse | worse | worse | worse | worse |
-| v2_logreg_trade_rel | unclear | worse | unclear | better | worse | worse | worse | worse |
-| v2_logreg_book_rel | unclear | unclear | unclear | unclear | worse | worse | unclear | unclear |
+| v2_xgboost_both_rel | unclear | unclear | better | better | unclear | unclear | unclear | unclear |
 | v2_logreg_both_rel | unclear | unclear | unclear | better | unclear | worse | unclear | unclear |
-| v2_xgboost_trade_rel | unclear | worse | unclear | unclear | worse | worse | worse | unclear |
-| v2_xgboost_book_rel | unclear | unclear | unclear | unclear | unclear | unclear | worse | unclear |
-| v2_xgboost_both_rel | better | unclear | better | better | unclear | unclear | unclear | unclear |
-| v2_lstm_both_rel | worse | worse | unclear | unclear | worse | unclear | worse | worse |
+| v2_lstm_both_rel | unclear | worse | unclear | unclear | worse | worse | worse | worse |
 
 ### same alarm budget, unscheduled rows, all series (events caught / warning precision / false alarms per series-day)
 
 | scorer | 1.0 | 2.0 | 5.0 |
 |---|---|---|---|
-| v2_logreg_trade | 0.22 / 0.056 / 4.0 | 0.32 / 0.052 / 6.6 | 0.45 / 0.042 / 13.0 |
-| v2_logreg_book | 0.23 / 0.036 / 7.4 | 0.3 / 0.034 / 12.2 | 0.4 / 0.029 / 22.2 |
-| v2_logreg_both | 0.22 / 0.054 / 4.5 | 0.32 / 0.05 / 7.4 | 0.44 / 0.04 / 14.6 |
-| v2_xgboost_trade | 0.25 / 0.061 / 4.5 | 0.34 / 0.05 / 7.8 | 0.47 / 0.041 / 15.1 |
-| v2_xgboost_book | 0.13 / 0.039 / 4.6 | 0.21 / 0.038 / 8.3 | 0.34 / 0.033 / 17.4 |
-| v2_xgboost_both | 0.21 / 0.058 / 4.2 | 0.29 / 0.05 / 7.4 | 0.43 / 0.039 / 15.0 |
-| v2_logreg_trade_rel | 0.22 / 0.068 / 3.3 | 0.32 / 0.066 / 5.6 | 0.44 / 0.048 / 11.3 |
-| v2_logreg_book_rel | 0.32 / 0.069 / 6.2 | 0.45 / 0.066 / 10.4 | 0.63 / 0.053 / 20.6 |
-| v2_logreg_both_rel | 0.32 / 0.075 / 5.2 | 0.46 / 0.073 / 8.9 | 0.63 / 0.058 / 17.4 |
-| v2_xgboost_trade_rel | 0.28 / 0.072 / 4.4 | 0.37 / 0.058 / 7.7 | 0.51 / 0.044 / 15.2 |
-| v2_xgboost_book_rel | 0.32 / 0.079 / 6.1 | 0.42 / 0.069 / 10.7 | 0.56 / 0.05 / 20.9 |
-| v2_xgboost_both_rel | 0.35 / 0.086 / 5.5 | 0.47 / 0.074 / 9.8 | 0.6 / 0.053 / 19.2 |
-| v2_lstm_both_rel | 0.2 / 0.07 / 3.0 | 0.29 / 0.065 / 5.0 | 0.41 / 0.052 / 8.8 |
-| clock | 0.07 / 0.047 / 1.1 | 0.11 / 0.04 / 2.0 | 0.19 / 0.035 / 3.8 |
-| depth_vs_threshold | 0.53 / 0.08 / 8.4 | 0.65 / 0.072 / 14.0 | 0.78 / 0.052 / 28.0 |
-| rule:RV_300s:above | 0.14 / 0.052 / 2.0 | 0.21 / 0.048 / 3.4 | 0.32 / 0.041 / 7.0 |
-| hmm | 0.3 / 0.053 / 6.8 | 0.39 / 0.053 / 9.7 | 0.51 / 0.05 / 15.3 |
+| v2_xgboost_both_rel | 0.19 / 0.1 / 2.3 | 0.29 / 0.085 / 4.7 | 0.45 / 0.065 / 10.6 |
+| v2_logreg_both_rel | 0.16 / 0.082 / 2.3 | 0.26 / 0.081 / 4.3 | 0.45 / 0.067 / 9.5 |
+| v2_lstm_both_rel | 0.14 / 0.07 / 2.1 | 0.23 / 0.066 / 3.8 | 0.35 / 0.055 / 7.3 |
+| clock | 0.06 / 0.051 / 1.1 | 0.1 / 0.041 / 2.2 | 0.18 / 0.034 / 4.4 |
+| depth_vs_threshold | 0.18 / 0.11 / 1.7 | 0.35 / 0.096 / 4.4 | 0.55 / 0.072 / 11.5 |
+| rule:RV_300s:above | 0.12 / 0.05 / 2.2 | 0.18 / 0.045 / 3.7 | 0.29 / 0.04 / 7.6 |
+| hmm | 0.11 / 0.048 / 2.4 | 0.22 / 0.048 / 4.7 | 0.4 / 0.047 / 11.2 |

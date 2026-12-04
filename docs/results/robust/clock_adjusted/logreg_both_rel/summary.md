@@ -7,10 +7,10 @@ event columns are means over folds (warning = score above a cut chosen on traini
 
 | scorer | rows | base_rate | pr_auc | pr_auc_ci_low | pr_auc_ci_high | lift | roc_auc | coverage | event_recall | warning_precision | false_alarms_per_day | pct_time_in_warning | lead_median_min |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| model | 3127017 | 0.02216 | 0.0583 | 0.0532 | 0.0642 | 2.63 | 0.7373 | 1.0 | 0.552 | 0.069 | 14.05 | 9.119 | 15.357 |
+| model | 3117150 | 0.02223 | 0.0583 | 0.0532 | 0.0641 | 2.62 | 0.7368 | 1.0 | 0.547 | 0.069 | 14.722 | 8.859 | 14.929 |
 
 ## unscheduled rows
 
 | scorer | rows | base_rate | pr_auc | pr_auc_ci_low | pr_auc_ci_high | lift | roc_auc | coverage | event_recall | warning_precision | false_alarms_per_day | pct_time_in_warning | lead_median_min |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| model | 2810208 | 0.01904 | 0.054 | 0.0484 | 0.06 | 2.84 | 0.7468 | 1.0 | 0.517 | 0.065 | 11.82 | 8.254 | 14.321 |
+| model | 2801369 | 0.0191 | 0.0541 | 0.0485 | 0.06 | 2.83 | 0.7464 | 1.0 | 0.514 | 0.065 | 13.795 | 7.995 | 14.464 |
