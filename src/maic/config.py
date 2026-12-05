@@ -93,6 +93,9 @@ class ExperimentConfig:
     # Lock box: rows from these venues are dropped unless unlock_holdout is true.
     holdout_venues: list[str] = field(default_factory=lambda: ["okx"])
     unlock_holdout: bool = False
+    # Lock-box tests: train only on these venues / score only these venues (None = all loaded).
+    train_venues: list[str] | None = None
+    test_venues: list[str] | None = None
     # Simple rules scored next to the model: each is [column, "above"|"below"].
     baseline_rules: list[list[str]] = field(default_factory=list)
     # Score baselines to run (see maic/baselines.py); [] = only the old 0/1 rules.

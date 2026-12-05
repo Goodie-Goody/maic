@@ -277,15 +277,23 @@ def run_experiment(cfg: ExperimentConfig | str | Path, df: pl.DataFrame | None =
     has_model = cfg.model.name != "none"
     cols = feature_columns(cfg, df) if has_model else []
     out_dir = io.join(cfg.results_dir, cfg.name)
+    locked_tests = set(cfg.test_venues or []) & set(cfg.holdout_venues or [])
+    if locked_tests and not cfg.unlock_holdout:
+        raise ValueError(f"test_venues {sorted(locked_tests)} are in the lock box: set unlock_holdout")
     folds = make_folds(cfg.split.folds, cfg.events.horizon_minutes, cfg.split.embargo_minutes)
     if not folds:
         raise ValueError("config has no folds")
 
     results = {"name": cfg.name, "features": cols, "folds": [],
                "venues": sorted(df["venue"].unique().to_list()) if "venue" in df.columns else None,
+               "train_venues": cfg.train_venues, "test_venues": cfg.test_venues,
                "holdout_unlocked": cfg.unlock_holdout, "scheduled_windows": windows}
     for fold in folds:
         train, test = split(df, fold)
+        if cfg.train_venues is not None:
+            train = train.filter(pl.col("venue").is_in(cfg.train_venues))
+        if cfg.test_venues is not None:
+            test = test.filter(pl.col("venue").is_in(cfg.test_venues))
         train = train.drop_nulls([cfg.label_column])
         test = test.drop_nulls([cfg.label_column])
         if train.is_empty() or test.is_empty() or train[cfg.label_column].sum() == 0:

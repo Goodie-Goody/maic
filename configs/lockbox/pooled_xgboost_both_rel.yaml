@@ -1,0 +1,6 @@
+# OKX LOCK BOX (designed 5 Dec 2026, BEFORE opening; see docs/results/LOCKBOX_DESIGN.md).
+# Frozen settings unchanged; only which venues train and which are scored.
+extends: ../v2_xgboost_both_rel.yaml
+name: lb_pooled_xgboost_both_rel
+unlock_holdout: true
+test_venues: [okx]

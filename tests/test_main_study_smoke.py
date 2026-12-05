@@ -120,3 +120,36 @@ def test_depth_change_inputs_work_with_10_second_bars():
     out = add_relative_features(df, {"book"}, bar_seconds=10)
     chg = out["relbook_depth_chg_5m"]
     assert chg.null_count() == 30 and abs(chg[100] - 0.30) < 1e-9          # 5 min = 30 bars of 10 s
+
+
+def test_lockbox_transfer_trains_without_okx_and_scores_only_okx(tmp_path):
+    import pytest
+    raw, store = str(tmp_path / "raw"), str(tmp_path / "store")
+    fake_venue(raw, "binance", "binance_spot", 1)
+    fake_venue(raw, "okx", "okx_spot", 2)
+    fcfg = FeatureConfig(bar_seconds=60, windows_s=(60, 300))
+    ecfg = EventConfig(measure="book_depth_10bps_min", direction="below", quantile=0.05,
+                       lookback_minutes=120, min_duration_minutes=1, cooldown_minutes=10, horizon_minutes=15)
+    for venue in ("binance", "okx"):
+        feats, _ = build_series(raw, venue, "BTCUSDT", ROOT_T0.date(), ROOT_T0.date(), fcfg)
+        sid = feats["asset"][0]
+        io.write_asset_table(feats, store, "features", sid)
+        labels, events = build_event_labels(feats, ecfg, bar_seconds=60, refresh_minutes=10, min_history=30)
+        io.write_asset_table(labels, store, "labels", sid)
+        io.write_parquet(events, io.join(store, "events", f"{sid}.parquet"))
+    iso = lambda h: (ROOT_T0 + timedelta(hours=h)).isoformat()  # noqa: E731
+    base = dict(assets=["binance.BTCUSDT", "okx.BTCUSDT"], data_root=store, results_dir=str(tmp_path / "res"),
+                features=fcfg, events=ecfg, model=ModelConfig(params={"n_estimators": 20, "max_depth": 2}),
+                split=SplitConfig(folds=[(iso(0), iso(8), iso(8), iso(12))], embargo_minutes=10),
+                baselines=["rule:RV_300s:above"], train_venues=["binance"], test_venues=["okx"])
+    with pytest.raises(ValueError, match="lock box"):
+        run_experiment(ExperimentConfig(name="still_locked", **base))
+    r = run_experiment(ExperimentConfig(name="transfer", unlock_holdout=True, **base))
+    fold = r["folds"][0]
+    assert "skipped" not in fold and r["test_venues"] == ["okx"]
+    pred = pl.read_parquet(tmp_path / "res" / "transfer" / "fold_1" / "predictions.parquet")
+    assert set(pred["asset"].unique()) == {"okx.BTCUSDT"}
+    # training rows = binance only: same count as a binance-only run of the same fold
+    b = run_experiment(ExperimentConfig(name="b_only", unlock_holdout=True,
+                                        **{**base, "test_venues": ["binance"]}))
+    assert fold["train_rows"] == b["folds"][0]["train_rows"]

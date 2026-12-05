@@ -1,0 +1,7 @@
+# OKX LOCK BOX (designed 5 Dec 2026, BEFORE opening; see docs/results/LOCKBOX_DESIGN.md).
+# Frozen settings unchanged; only which venues train and which are scored.
+extends: ../robust/bid_side/baselines.yaml
+name: lb_transfer_bid_side_baselines
+unlock_holdout: true
+test_venues: [okx]
+train_venues: [binance, bybit]

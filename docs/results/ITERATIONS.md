@@ -161,3 +161,12 @@ instead of it. Code: `src/maic/money_sim.py` (round 2 section), `pipeline/09b_mo
   statistically real, but for slicing a small-to-mid order the cost at stake is about a tenth of a bp,
   less than any reaction gives up. Their value is risk information (knowing the book is about to
   thin), not execution-cost savings. Reported with round 1, as an honest negative result.
+
+## OKX lock box: design fixed (5 Dec 2026, before opening)
+
+Design and the reading rules for each development claim: `docs/results/LOCKBOX_DESIGN.md`.
+Main run = transfer (train Binance + Bybit, score OKX, April–November 2026); also pooled training and
+the bid-side target. Code: `train_venues` / `test_venues` in the config (a test on a locked venue
+refuses to run unless `unlock_holdout` is set), configs in `configs/lockbox/`, and
+`pipeline/11_lockbox.sh`, which runs once, records the opening time and commit, and refuses a second run.
+Not opened yet; the explanations (#13) come first so nothing is chosen after seeing OKX.
