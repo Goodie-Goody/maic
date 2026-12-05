@@ -1,0 +1,30 @@
+{
+  "reaction": null,
+  "rule": "largest perfect-foresight saving; unscheduled orders that met an event; 50% size; tau 1 min; 95% CI above zero",
+  "candidates": [
+    {
+      "policy": "Perfect foresight | pause",
+      "save_bps": -0.0334,
+      "ci_low": -0.0493,
+      "ci_high": -0.0217
+    },
+    {
+      "policy": "Perfect foresight | bump2",
+      "save_bps": -0.1811,
+      "ci_low": -0.1923,
+      "ci_high": -0.1702
+    },
+    {
+      "policy": "Perfect foresight | speed",
+      "save_bps": -0.2129,
+      "ci_low": -0.2275,
+      "ci_high": -0.1983
+    },
+    {
+      "policy": "Perfect foresight | dump",
+      "save_bps": -0.9668,
+      "ci_low": -1.0141,
+      "ci_high": -0.9253
+    }
+  ]
+}
