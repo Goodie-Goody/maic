@@ -230,7 +230,7 @@ def test_round2_runner_on_fake_book(monkeypatch):
     met = s.filter((pl.col("group") == "all series") & (pl.col("subset") == "all") & (pl.col("side") == "all")
                    & (pl.col("orders") == "met an event"))
     d = dict(zip(met["policy"], met["save_bps"]))
-    assert d["Perfect foresight | dump"] < 0 and d["Perfect foresight | speed"] < 0
-    assert d["Perfect foresight | dump"] < d["Perfect foresight | speed"]
+    assert d["Perfect foresight · dump"] < 0 and d["Perfect foresight · speed"] < 0
+    assert d["Perfect foresight · dump"] < d["Perfect foresight · speed"]
     pz = r2.prize(rows, 20, 0)
     assert set(pz["orders"]) == {"met an event", "no event"}
