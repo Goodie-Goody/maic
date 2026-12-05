@@ -170,3 +170,11 @@ the bid-side target. Code: `train_venues` / `test_venues` in the config (a test 
 refuses to run unless `unlock_holdout` is set), configs in `configs/lockbox/`, and
 `pipeline/11_lockbox.sh`, which runs once, records the opening time and commit, and refuses a second run.
 Not opened yet; the explanations (#13) come first so nothing is chosen after seeing OKX.
+
+## OKX lock box opened (5 Dec 2026, 17:21 UTC) — results in `docs/results/lockbox/RESULTS.md`
+
+Run once by `pipeline/11_lockbox.sh`; HEAD at opening was 469a411 (same code as the design commit
+4a43648; only the explanation results were added in between). Against the pre-set rules: claim 1
+holds (XGBoost beats the clock), claim 2 comes out stronger (XGBoost beats the state rule off-schedule,
++0.014 [+0.003, +0.023]), claim 3 holds (bid-side models beat the state rule), claim 4 holds at 2% and
+5% budgets but not at 1%. Transfer and pooled training agree. Nothing changed after opening.
