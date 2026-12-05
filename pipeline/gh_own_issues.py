@@ -91,7 +91,7 @@ def recreate(dry: bool, limit: int | None = None):
     # only issues made through an app (the "with Claude" badge); your own issues are left alone
     old = [i for i in all_issues() if i.get("performed_via_github_app")]
     old = old[:limit] if limit else old
-    rows = ["old,new,title"]
+    rows = []
     for i in old:
         n = i["number"]
         labels = [lb["name"] for lb in i["labels"]]
@@ -116,7 +116,10 @@ def recreate(dry: bool, limit: int | None = None):
         rows.append(f'{n},{m},"{i["title"].replace(chr(34), chr(39))}"')
         print(f"   -> #{m}, old #{n} deleted", flush=True)
     if not dry:
-        open("issue_numbers.csv", "w").write("\n".join(rows) + "\n")
+        import os
+        new_file = not os.path.exists("issue_numbers.csv")
+        with open("issue_numbers.csv", "a") as fh:                    # add, never overwrite
+            fh.write(("old,new,title\n" if new_file else "") + "".join(r + "\n" for r in rows))
         print("[ok] mapping written to issue_numbers.csv")
 
 
