@@ -146,3 +146,91 @@ def test_script_warnings_and_summary_run():
                                   "XGBoost minus Random (placebo)"}
     x = top.filter(pl.col("policy") == "XGBoost").row(0, named=True)
     assert 0.8 < x["save_bps"] < 1.2 and x["ci_low"] < x["save_bps"] < x["ci_high"]
+
+
+# ---------------------------------------------------------------- round 2
+from maic.money_sim import resilient_cost, schedule  # noqa: E402
+
+
+def _w(*slots, M=61):
+    w = np.zeros((1, M), bool)
+    for m in slots:
+        w[0, m] = True
+    return w
+
+
+def test_schedules_by_hand():
+    none = np.zeros((1, 61), bool)
+    for r in ("dump", "speed", "bump2", "pause"):
+        q = schedule(r, none)[0]
+        assert np.allclose(q[[0, 5, 10, 15, 20, 25]], 1 / 6) and np.isclose(q.sum(), 1)   # = TWAP
+    w = _w(10)
+    assert np.allclose(schedule("dump", w)[0][[0, 5, 10]], [1 / 6, 1 / 6, 4 / 6])
+    sp = schedule("speed", w)[0]
+    assert np.allclose(sp[[0, 5, 10, 11, 12, 13]], 1 / 6) and sp[14:].sum() == 0
+    b = schedule("bump2", _w(0, 5))[0]
+    assert np.allclose(b[[0, 5, 10, 15]], [2 / 6, 2 / 6, 1 / 6, 1 / 6]) and b[16:].sum() == 0
+    p = schedule("pause", _w(0, 5, 10))[0]
+    assert p[[0, 5, 10]].sum() == 0 and np.allclose(p[[15, 20, 25, 30, 35, 40]], 1 / 6)
+    stuck = schedule("pause", _w(*range(0, 60, 5)))[0]
+    assert np.isclose(stuck[60], 1) and np.isclose(stuck.sum(), 1)                         # all at the cap
+
+
+def _book(n=1, M=61):
+    return {"h": np.zeros((n, M)), "depth": np.tile(FLAT[0], (n, M, 1)), "valid": np.ones((n, M), bool),
+            "mid": np.full((n, M), 100.0)}
+
+
+def test_refill_makes_fast_trading_cost_more():
+    twap = schedule("speed", np.zeros((1, 61), bool))
+    fast = schedule("speed", _w(0))                                   # 6 slices in 6 minutes
+    for tau in (0.0, 1.0, 5.0):
+        a = resilient_cost(twap, 600.0, _book(), tau)["impact_bps"][0]
+        b = resilient_cost(fast, 600.0, _book(), tau)["impact_bps"][0]
+        if tau == 0:
+            assert np.isclose(a, 0.5) and np.isclose(b, 0.5)           # instant refill: same as round 1
+        else:
+            assert b > a > 0.5 - 1e-9                                  # less refill time -> dearer
+    # back-to-back with no refill at all = one block of the same size
+    huge = resilient_cost(fast, 600.0, _book(), 1e9)["impact_bps"][0]
+    assert np.isclose(huge, walk_cost_bps(np.array([600.0]), np.zeros(1), FLAT)[0])
+
+
+def test_round2_runner_on_fake_book(monkeypatch):
+    """run_asset + prize + summarise end to end on a flat fake book."""
+    import importlib.util
+    from pathlib import Path
+    from types import SimpleNamespace
+    spec = importlib.util.spec_from_file_location("r2", Path(__file__).parents[1] / "pipeline" / "09b_money_reactions.py")
+    r2 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(r2)
+    days = 3
+    secs = days * 86400 + 7200
+    ph = pl.DataFrame({"time": pl.datetime_range(T0, T0 + timedelta(seconds=secs - 1), "1s", eager=True,
+                                                 time_zone="UTC"),
+                       "valid": True, "crossed": False, "mid": 100.0, "spread_bps": 0.2,
+                       **{f"{s}_{k}": float(v) for s in ("bid", "ask") for k, v in zip((1, 2, 5, 10, 25), FLAT[0])}})
+    monkeypatch.setattr(r2.ms1, "photos_at", lambda cfg, a, t, th: ph)
+    cfg = SimpleNamespace(model=SimpleNamespace(seed=0), scheduled_windows=None)
+    minutes = pl.DataFrame({"asset": "v.A", "time": pl.datetime_range(T0, T0 + timedelta(days=days), "1m",
+                                                                     eager=True, time_zone="UTC")})
+    ev_t = [T0 + timedelta(hours=h) for h in range(3, 70, 6)]
+    events = pl.DataFrame({"asset": ["v.A"] * len(ev_t), "start": ev_t}).with_columns(
+        pl.col("start").dt.cast_time_unit("us"))
+    pol = {"Perfect foresight": foresight(minutes.with_columns(pl.col("time").dt.cast_time_unit("us")), events, 30),
+           "_sizes": {"v.A": 400.0}, "_events": {"v.A": events["start"].dt.epoch("us").to_list()}}
+    rows, fits, n = r2.run_asset(cfg, "v.A", pol, list(r2.REACTIONS), (50,), [(1, T0, T0 + timedelta(days=days))],
+                                 15, 1, 30)
+    tw0 = rows.filter((pl.col("policy") == "TWAP") & (pl.col("tau_min") == 0))
+    assert n > 200 and fits[0]["used"] == tw0.height > 0.9 * n
+    tw = rows.filter((pl.col("policy") == "TWAP") & (pl.col("tau_min") == 0))["impact_bps"]
+    assert np.allclose(tw.to_numpy(), walk_cost_bps(np.array([200 / 6]), np.array([0.1]), FLAT)[0])   # 50% of 400
+    # flat book, no real thinning: dumping must cost more than TWAP; speed costs more once refill is slow
+    s = r2.ms1.summarise(rows.filter(pl.col("tau_min") == 1.0).drop("tau_min"), [], 20, 0)
+    met = s.filter((pl.col("group") == "all series") & (pl.col("subset") == "all") & (pl.col("side") == "all")
+                   & (pl.col("orders") == "met an event"))
+    d = dict(zip(met["policy"], met["save_bps"]))
+    assert d["Perfect foresight | dump"] < 0 and d["Perfect foresight | speed"] < 0
+    assert d["Perfect foresight | dump"] < d["Perfect foresight | speed"]
+    pz = r2.prize(rows, 20, 0)
+    assert set(pz["orders"]) == {"met an event", "no event"}

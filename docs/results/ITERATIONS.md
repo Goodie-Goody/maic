@@ -122,3 +122,29 @@ design left open, fixed here before the first run:
   6 slices and every quantity any policy could need (one slice, or everything left) fits in the known
   book. Orders dropped for each reason are counted in `fit.csv`.
 * Bootstrap: 500 draws of whole days (orders grouped by arrival day).
+
+## Money simulation round 1 result, and round 2 protocol (5 Dec 2026, BEFORE round 2 runs)
+
+**Round 1 (frozen design, reported as is):** reacting to a warning by trading everything left at
+once costs more than plain TWAP for every policy, **including perfect foresight** (unscheduled orders
+that met an event, 50% size: −0.97 bps). One block up to 6× a slice walks far deeper into the book
+than the thinning it avoids (depth only falls to ~0.6×). XGBoost "beats" the state rule (+0.28 bps)
+only because it reacts less often (11% vs 56% of event orders): less harm, not a saving. Bybit
+BTC/ETH: most orders do not fit in the known book (`fit.csv`).
+
+**Round 2 is EXPLORATORY** (decided after seeing round 1) and is reported next to round 1, never
+instead of it. Code: `src/maic/money_sim.py` (round 2 section), `pipeline/09b_money_reactions.py`.
+
+* **Book refill rule:** our own fills use up the book and it refills with time constant τ
+  (main 1 min; also 0 = round 1's instant refill, and 5 min). Without it, trading faster would be
+  free in the model, which would be cheating.
+* **Four reactions:** dump (round 1), speed (remaining slices one per minute, same size),
+  bump2 (two slices' worth at each warned slot), pause (skip warned slots; anything left at 60 min
+  is traded then).
+* **Stage 1, oracle only:** TWAP vs perfect foresight, all reactions, plus the prize (extra TWAP cost
+  for orders that meet an event). **One rule picks the reaction:** largest perfect-foresight saving,
+  unscheduled orders that met an event, 50% size, τ = 1 min, 95% interval above zero. If none
+  qualifies, we stop and the paper argues risk value, not cost saving. The oracle carries no model
+  information, so this choice cannot tune the models.
+* **Stage 2, once:** frozen models, baselines, placebo and oracle with the chosen reaction.
+  Any override of the choice is logged here with the reason.

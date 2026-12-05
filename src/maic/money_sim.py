@@ -225,3 +225,125 @@ def boot_matrix(n_days: int, n_boot: int = 500, seed: int = 0) -> np.ndarray:
     rng = np.random.default_rng(seed)
     return np.stack([np.bincount(rng.integers(0, n_days, n_days), minlength=n_days)
                      for _ in range(n_boot)]).astype(float)
+
+
+# ============================================================================ round 2
+# Exploratory (decided 5 Dec 2026, after round 1): other reactions to a warning, and a simple
+# book-refill rule so that trading faster is not free. All on a 1-minute grid, 0..60 min after arrival.
+HORIZON_MIN = 60
+REACTIONS = ("dump", "speed", "bump2", "pause")
+
+
+def offset_table(orders: pl.DataFrame, offsets=range(HORIZON_MIN + 1)) -> pl.DataFrame:
+    return (orders.select("order_id", "arrival")
+            .join(pl.DataFrame({"m": np.asarray(list(offsets))}), how="cross")
+            .with_columns((pl.col("arrival") + pl.duration(minutes=pl.col("m"))).alias("t"))
+            .drop("arrival").sort("order_id", "m"))
+
+
+def warn_at_offsets(orders: pl.DataFrame, warn: pl.DataFrame, offsets=range(HORIZON_MIN + 1)) -> np.ndarray:
+    """(n_orders, len(offsets)) bool: latest finished minute at or before arrival + m min warned."""
+    off = list(offsets)
+    st = offset_table(orders, off).sort("t")
+    w = warn.filter(pl.col("asset") == orders["asset"][0]).select(
+        pl.col("time").dt.cast_time_unit("us"), "w").sort("time")
+    j = st.join_asof(w, left_on="t", right_on="time", strategy="backward", tolerance=timedelta(minutes=1))
+    return j.sort("order_id", "m")["w"].fill_null(False).to_numpy().reshape(-1, len(off))
+
+
+def minute_book(orders: pl.DataFrame, photos: pl.DataFrame) -> dict:
+    """Book at arrival + 0..60 min for each order, on the side the order takes."""
+    st = offset_table(orders)
+    ph = photos.with_columns(pl.col("time").dt.truncate("1s").dt.cast_time_unit("us"))
+    j = st.join(ph, left_on="t", right_on="time", how="left").sort("order_id", "m")
+    n, M = orders.height, HORIZON_MIN + 1
+    side = np.repeat(orders.sort("order_id")["side"].to_numpy(), M)
+    f = lambda c: j[c].cast(pl.Float64).fill_null(np.nan).to_numpy()  # noqa: E731
+    bid = np.column_stack([f(f"bid_{k}") for k in BANDS])
+    ask = np.column_stack([f(f"ask_{k}") for k in BANDS])
+    valid = (j["valid"].fill_null(False) & ~j["crossed"].fill_null(True)).to_numpy()
+    return {"h": (f("spread_bps") / 2).reshape(n, M), "mid": f("mid").reshape(n, M),
+            "depth": np.where((side > 0)[:, None], ask, bid).reshape(n, M, len(BANDS)),
+            "valid": valid.reshape(n, M)}
+
+
+def schedule(reaction: str, warn: np.ndarray) -> np.ndarray:
+    """Share of the order traded at each minute 0..60 (rows sum to 1).
+
+    twap   6 equal slices at 0, 5, ..., 25 (reaction ignored when warn is all False)
+    dump   at the first warned slice, trade everything left
+    speed  at the first warned slice, the remaining slices go one per MINUTE (same size)
+    bump2  at each warned slice trade two slices' worth instead of one (finishes early)
+    pause  skip warned slices and keep the 5-minute pace; whatever is left at 60 min is traded then
+    """
+    n, M = warn.shape
+    q = np.zeros((n, M))
+    rem = np.full(n, float(N_SLICES))                       # slices still to trade
+    s = 1.0 / N_SLICES
+    if reaction in ("dump", "speed", "bump2"):
+        trig = np.zeros(n, bool)
+        for k in range(N_SLICES):
+            m = SLICE_MINUTES * k
+            act = rem > 0
+            w = warn[:, m] & act & ~trig
+            if reaction == "dump":
+                q[w, m] += rem[w] * s
+                rem[w] = 0
+            elif reaction == "speed":
+                for j in np.flatnonzero(w):
+                    r = int(rem[j])
+                    q[j, m:m + r] += s
+                rem[w] = 0
+            else:                                           # bump2: every warned slot doubles
+                w = warn[:, m] & act
+                take = np.where(w, np.minimum(2, rem), np.minimum(1, rem))
+                q[act, m] += take[act] * s
+                rem -= np.where(act, take, 0)
+                continue
+            trig |= w
+            plain = act & ~w
+            q[plain, m] += s
+            rem[plain] -= 1
+    elif reaction == "pause":
+        for m in range(0, M, SLICE_MINUTES):
+            act = rem > 0
+            if m == M - 1 or m + SLICE_MINUTES >= M:        # last slot: trade what is left
+                q[act, m] += rem[act] * s
+                rem[act] = 0
+                break
+            go = act & ~warn[:, m]
+            q[go, m] += s
+            rem[go] -= 1
+    else:
+        raise ValueError(reaction)
+    return q
+
+
+def resilient_cost(share: np.ndarray, size: float, book: dict, tau_min: float) -> dict:
+    """Cost of a schedule when our own fills use up the book and it refills with time constant
+    ``tau_min`` minutes (0 = instant refill, round 1's assumption). At minute m we have used
+    R = sum over earlier fills q' * exp(-(m - m') / tau); a fill of q then walks the book from R
+    to R + q, so its average distance is (A(R + q) - A(R)) / q with A(Q) = Q * walk_cost(Q)."""
+    n, M = share.shape
+    used = np.zeros(n)
+    impact = np.zeros(n)
+    ok = np.ones(n, bool)
+    last = np.zeros(n)                                       # minute of the previous fill
+    decay_tau = max(tau_min, 1e-9)
+    for m in range(M):
+        q = share[:, m] * size
+        has = q > 0
+        if not has.any():
+            continue
+        idx = np.flatnonzero(has)
+        R = used[idx] * np.exp(-(m - last[idx]) / decay_tau) if tau_min > 0 else np.zeros(len(idx))
+        h, d = book["h"][idx, m], book["depth"][idx, m]
+        top = R + q[idx]
+        a_top = top * walk_cost_bps(top, h, d)
+        a_r = np.where(R > 0, R * walk_cost_bps(np.where(R > 0, R, 1.0), h, d), 0.0)
+        c = (a_top - a_r) / q[idx]
+        good = np.isfinite(c) & book["valid"][idx, m]
+        ok[idx[~good]] = False
+        impact[idx] += np.where(good, c, 0) * share[idx, m]
+        used[idx], last[idx] = top, m
+    return {"impact_bps": np.where(ok, impact, np.nan), "fit": ok}
