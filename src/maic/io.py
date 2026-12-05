@@ -88,6 +88,19 @@ def write_bytes(data: bytes, path: str) -> None:
     tmp.replace(path)  # appears only when complete
 
 
+def upload_file(local: str, path: str) -> None:
+    """Copy a local file to ``path`` (GCS or local) without loading it into memory."""
+    if _is_gcs(path):
+        bucket, blob = _split_gcs(path)
+        _gcs().bucket(bucket).blob(blob).upload_from_filename(str(local))
+        return
+    import shutil
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    tmp = Path(str(path) + ".part")
+    shutil.copyfile(local, tmp)
+    tmp.replace(path)
+
+
 def read_bytes(path: str) -> bytes:
     if _is_gcs(path):
         bucket, blob = _split_gcs(path)
