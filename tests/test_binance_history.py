@@ -35,6 +35,7 @@ def test_download_convert_ms_and_us(tmp_path, monkeypatch):
     _zip(src, "2025-01", ["10,90000,0.01,900,1735689600000000,False,True",
                           "11,90001,0.02,1800,1735689600100000,True,True"], header=True)
     monkeypatch.setattr(bh, "fetch", lambda url, dest, tries=4: dest.write_bytes((src / url.rsplit("/", 1)[1]).read_bytes()))
+    monkeypatch.setattr(bh, "days_in", lambda pq: set(range(1, 32)))         # these two months: complete
     root = str(tmp_path / "store")
     out = [bh.one(root, "BTCUSDT", m, tmp_path) for m in ("2022-11", "2025-01")]
     assert out[0].startswith("[ok]") and "2 ids missing" in out[0] and "1 out of order" in out[0]
@@ -47,3 +48,19 @@ def test_download_convert_ms_and_us(tmp_path, monkeypatch):
     assert m["time_unit"] == "us" and m["rows"] == 2
     assert bh.one(root, "BTCUSDT", "2022-11", tmp_path).startswith("[skip]")             # resumable
     assert not list(tmp_path.glob("tmp*"))                                              # scratch cleaned
+
+
+def test_missing_days_are_filled_from_daily_files(tmp_path, monkeypatch):
+    src = tmp_path / "src"
+    src.mkdir()
+    day = 86_400_000
+    t1 = 1667260800000                                                         # 2022-11-01
+    full = [f"{i},100,0.1,10,{t1 + d * day},True,True" for i, d in enumerate(range(30), 1) if d not in (4, 5)]
+    _zip(src, "2022-11", full)                                                 # 5th and 6th Nov absent
+    z = _zip(src, "2022-11-05", ["5,101,0.1,10.1,%d,False,True" % (t1 + 4 * day)])
+    monkeypatch.setattr(bh, "fetch", lambda url, dest, tries=4: dest.write_bytes((src / url.rsplit("/", 1)[1]).read_bytes()))
+    root = str(tmp_path / "store")
+    msg = bh.one(root, "BTCUSDT", "2022-11", tmp_path)
+    assert "1 days filled from daily files" in msg and "1 days MISSING" in msg, msg
+    m = json.loads(Path(root, "binance_history", "manifest", "BTCUSDT-2022-11.json").read_text())
+    assert m["days_from_daily_files"] == [5] and m["days_missing"] == [6] and m["rows"] == 29

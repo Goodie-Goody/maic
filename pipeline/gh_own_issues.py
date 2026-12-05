@@ -8,6 +8,7 @@ Step 2  recreate   (optional, cannot be undone) copy each issue as a new issue o
 
     python pipeline/gh_own_issues.py strip
     python pipeline/gh_own_issues.py recreate --dry-run      # shows what it would do
+    python pipeline/gh_own_issues.py recreate --limit 1      # do one, look at it on GitHub
     python pipeline/gh_own_issues.py recreate
 """
 
@@ -85,9 +86,11 @@ def board():
     return num, pid, f["id"], opts, status
 
 
-def recreate(dry: bool):
+def recreate(dry: bool, limit: int | None = None):
     num, pid, fid, opts, status = board()
-    old = [i for i in all_issues()]
+    # only issues made through an app (the "with Claude" badge); your own issues are left alone
+    old = [i for i in all_issues() if i.get("performed_via_github_app")]
+    old = old[:limit] if limit else old
     rows = ["old,new,title"]
     for i in old:
         n = i["number"]
@@ -99,6 +102,8 @@ def recreate(dry: bool):
             continue
         new = api(f"repos/{REPO}/issues", "POST", {"title": i["title"], "body": clean(i["body"]), "labels": labels})
         m = new["number"]
+        if new.get("performed_via_github_app"):
+            sys.exit(f"[stop] new issue #{m} still shows an app badge; old #{n} kept. Check your gh login.")
         for c in cs:
             api(f"repos/{REPO}/issues/{m}/comments", "POST", {"body": clean(c["body"])})
         if i["state"] == "closed":
@@ -119,7 +124,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("step", choices=["strip", "recreate"])
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--limit", type=int, help="recreate only the first N (check one first)")
     a = ap.parse_args()
     if gh("api", "user", "--jq", ".login").strip() != OWNER:
         sys.exit("[stop] run this with your own gh login (gh auth status)")
-    strip() if a.step == "strip" else recreate(a.dry_run)
+    strip() if a.step == "strip" else recreate(a.dry_run, a.limit)

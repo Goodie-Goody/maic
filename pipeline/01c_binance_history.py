@@ -5,7 +5,9 @@
         {root}/binance_history/manifest/{SYM}-{YYYY-MM}.json   (rows, id gaps, time range, checksum)
 
 Each month is checked against Binance's SHA-256 checksum, converted to parquet in a streaming way
-(low memory, so it can run beside other jobs) and the zip/CSV deleted. Trade-id gaps are counted
+(low memory, so it can run beside other jobs) and the zip/CSV deleted. Days missing from a
+monthly file are filled from Binance's daily files (v1 did the same); days still missing are
+recorded in the manifest. Trade-id gaps are counted
 (missing trades = data-quality notes for the data report). Timestamps: milliseconds until 2024,
 microseconds from 2025 (Binance changed the format); detected per file. Resumable: months already
 written are skipped.
@@ -16,6 +18,7 @@ Example (first try one month):
 """
 
 import argparse
+import calendar
 import hashlib
 import json
 import os
@@ -36,6 +39,7 @@ import polars as pl  # noqa: E402
 from maic import io  # noqa: E402
 
 BASE = "https://data.binance.vision/data/spot/monthly/trades"
+DAILY = "https://data.binance.vision/data/spot/daily/trades"
 COLS = ["trade_id", "price", "qty", "quote_qty", "time_raw", "is_buyer_maker", "is_best_match"]
 
 
@@ -85,14 +89,41 @@ def csv_to_parquet(csv: Path, out: Path) -> dict:
     lf = lf.select("trade_id", pl.from_epoch("time_raw", time_unit=unit).dt.replace_time_zone("UTC")
                    .dt.cast_time_unit("us").alias("time"), "price", "qty", "is_buyer_maker")
     lf.sink_parquet(out, compression="zstd")
+    st = stats(out)
+    st["time_unit"] = unit
+    return st
+
+
+def stats(out: Path) -> dict:
     st = pl.scan_parquet(out).select(pl.len().alias("rows"), pl.col("trade_id").min().alias("id_min"),
                                       pl.col("trade_id").max().alias("id_max"),
                                       pl.col("time").min().alias("t_min"), pl.col("time").max().alias("t_max"),
                                       (pl.col("time").diff() < pl.duration(microseconds=0)).sum().alias("time_backwards")
                                       ).collect().row(0, named=True)
     st["id_missing"] = int(st["id_max"] - st["id_min"] + 1 - st["rows"])
-    st["t_min"], st["t_max"], st["time_unit"] = str(st["t_min"]), str(st["t_max"]), unit
+    st["t_min"], st["t_max"] = str(st["t_min"]), str(st["t_max"])
     return st
+
+
+def zip_to_parquet(url: str, d: Path, out: Path) -> tuple[dict, str]:
+    """Download url (+ .CHECKSUM), verify, unzip, stream to parquet; scratch files deleted at once."""
+    zp = d / url.rsplit("/", 1)[1]
+    fetch(url, zp)
+    fetch(url + ".CHECKSUM", d / "sum")
+    want, got = (d / "sum").read_text().split()[0].strip(), sha256(zp)
+    if got != want:
+        raise ValueError(f"checksum mismatch for {zp.name}")
+    with zipfile.ZipFile(zp) as z:
+        member = z.namelist()[0]
+        z.extract(member, d)
+    zp.unlink()
+    st = csv_to_parquet(d / member, out)
+    (d / member).unlink()
+    return st, got
+
+
+def days_in(pq: Path) -> set[int]:
+    return set(pl.scan_parquet(pq).select(pl.col("time").dt.day().unique()).collect().to_series().to_list())
 
 
 def one(root: str, sym: str, ym: str, tmp_root: Path) -> str:
@@ -103,29 +134,41 @@ def one(root: str, sym: str, ym: str, tmp_root: Path) -> str:
     with tempfile.TemporaryDirectory(dir=tmp_root) as d:
         d = Path(d)
         name = f"{sym}-trades-{ym}.zip"
-        zp = d / name
+        pq = d / "month.parquet"
         try:
-            fetch(f"{BASE}/{sym}/{name}", zp)
+            st, got = zip_to_parquet(f"{BASE}/{sym}/{name}", d, pq)
         except Exception as e:  # noqa: BLE001
             return f"[missing] {sym} {ym}: {e}"
-        fetch(f"{BASE}/{sym}/{name}.CHECKSUM", d / "sum")
-        want = (d / "sum").read_text().split()[0].strip()
-        got = sha256(zp)
-        if got != want:
-            return f"[error] {sym} {ym}: checksum mismatch"
-        with zipfile.ZipFile(zp) as z:
-            member = z.namelist()[0]
-            z.extract(member, d)
-        zp.unlink()
-        pq = d / "out.parquet"
-        st = csv_to_parquet(d / member, pq)
-        (d / member).unlink()
-        io.upload_file(str(pq), out)
-        st.update({"symbol": sym, "month": ym, "sha256": got, "source": f"{BASE}/{sym}/{name}"})
+        # v1 lesson: a monthly file can lack whole days; top up from Binance's daily files
+        y, m = map(int, ym.split("-"))
+        expected = set(range(1, calendar.monthrange(y, m)[1] + 1))
+        have = days_in(pq)
+        filled, still_missing, parts = [], [], [pq]
+        for day in sorted(expected - have):
+            dp = d / f"day{day:02d}.parquet"
+            try:
+                zip_to_parquet(f"{DAILY}/{sym}/{sym}-trades-{ym}-{day:02d}.zip", d, dp)
+                parts.append(dp)
+                filled.append(day)
+            except Exception:  # noqa: BLE001
+                still_missing.append(day)
+        final = pq
+        if filled:
+            final = d / "final.parquet"
+            pl.concat([pl.scan_parquet(x) for x in parts]).sink_parquet(final, compression="zstd")
+            unit = st["time_unit"]
+            st = stats(final)
+            st["time_unit"] = unit
+        io.upload_file(str(final), out)
+        st.update({"symbol": sym, "month": ym, "sha256": got, "source": f"{BASE}/{sym}/{name}",
+                   "days_expected": len(expected), "days_from_daily_files": filled,
+                   "days_missing": still_missing})
         io.write_bytes(json.dumps(st, indent=1).encode(),
                        io.join(root, "binance_history", "manifest", f"{sym}-{ym}.json"))
+    note = (f", {len(filled)} days filled from daily files" if filled else "") + \
+        (f", {len(still_missing)} days MISSING" if still_missing else "")
     return (f"[ok] {sym} {ym}: {st['rows']:,} trades, {st['id_missing']:,} ids missing, "
-            f"{st['time_backwards']} out of order, {time.time() - t:.0f}s")
+            f"{st['time_backwards']} out of order{note}, {time.time() - t:.0f}s")
 
 
 def main():
