@@ -40,6 +40,11 @@ from maic import io  # noqa: E402
 
 BASE = "https://data.binance.vision/data/spot/monthly/trades"
 DAILY = "https://data.binance.vision/data/spot/daily/trades"
+try:
+    import pyarrow  # noqa: F401
+    STREAM = True                      # stream CSV out of the zip (fast, ~no extra disk)
+except ImportError:
+    STREAM = False                     # fallback: unpack CSV to disk first (slow, ~15 GB per busy month)
 COLS = ["trade_id", "price", "qty", "quote_qty", "time_raw", "is_buyer_maker", "is_best_match"]
 
 
@@ -105,6 +110,41 @@ def stats(out: Path) -> dict:
     return st
 
 
+def zip_stream_to_parquet(zp: Path, out: Path) -> dict:
+    """Read the CSV straight out of the zip in 64 MB blocks and write parquet as we go: no unpacked
+    CSV on disk (that was ~15 GB per busy month and most of the run time). Needs pyarrow."""
+    import pyarrow as pa
+    import pyarrow.csv as pcsv
+    import pyarrow.parquet as pq
+    with zipfile.ZipFile(zp) as z:
+        member = z.namelist()[0]
+        with z.open(member) as fh:
+            first = fh.readline().decode()
+            header = not first.split(",")[0].strip().isdigit()
+            data_line = fh.readline().decode() if header else first
+        unit = "us" if int(data_line.split(",")[4]) > 10**14 else "ms"
+        types = {"trade_id": pa.int64(), "price": pa.float64(), "qty": pa.float64(), "quote_qty": pa.float64(),
+                 "time_raw": pa.int64(), "is_buyer_maker": pa.bool_(), "is_best_match": pa.bool_()}
+        ro = pcsv.ReadOptions(column_names=COLS, skip_rows=1 if header else 0, block_size=64 << 20)
+        co = pcsv.ConvertOptions(column_types=types, include_columns=["trade_id", "time_raw", "price", "qty",
+                                                                       "is_buyer_maker"])
+        writer = None
+        with z.open(member) as fh:
+            for batch in pcsv.open_csv(fh, read_options=ro, convert_options=co):
+                t = pl.from_arrow(pa.Table.from_batches([batch])).select(
+                    "trade_id", pl.from_epoch("time_raw", time_unit=unit).dt.replace_time_zone("UTC")
+                    .dt.cast_time_unit("us").alias("time"), "price", "qty", "is_buyer_maker").to_arrow()
+                if writer is None:
+                    writer = pq.ParquetWriter(out, t.schema, compression="zstd")
+                writer.write_table(t)
+        if writer is None:
+            raise ValueError(f"{zp.name} is empty")
+        writer.close()
+    st = stats(out)
+    st["time_unit"] = unit
+    return st
+
+
 def zip_to_parquet(url: str, d: Path, out: Path) -> tuple[dict, str]:
     """Download url (+ .CHECKSUM), verify, unzip, stream to parquet; scratch files deleted at once."""
     zp = d / url.rsplit("/", 1)[1]
@@ -113,6 +153,10 @@ def zip_to_parquet(url: str, d: Path, out: Path) -> tuple[dict, str]:
     want, got = (d / "sum").read_text().split()[0].strip(), sha256(zp)
     if got != want:
         raise ValueError(f"checksum mismatch for {zp.name}")
+    if STREAM:
+        st = zip_stream_to_parquet(zp, out)
+        zp.unlink()
+        return st, got
     with zipfile.ZipFile(zp) as z:
         member = z.namelist()[0]
         z.extract(member, d)
@@ -178,10 +222,12 @@ def main():
     ap.add_argument("--start", default="2021-01")
     ap.add_argument("--end", default="2025-12")
     ap.add_argument("--workers", type=int, default=2)
-    ap.add_argument("--tmp", default=tempfile.gettempdir(), help="local scratch; needs ~15 GB per worker")
+    ap.add_argument("--tmp", default=tempfile.gettempdir(),
+                    help="local scratch: ~zip + parquet per worker (streaming), ~15 GB per worker without pyarrow")
     args = ap.parse_args()
     jobs = [(s, m) for s in args.symbols for m in months(args.start, args.end)]
-    print(f"[plan] {len(jobs)} symbol-months -> {args.root}/binance_history/", flush=True)
+    print(f"[plan] {len(jobs)} symbol-months -> {args.root}/binance_history/ "
+          f"({'streaming' if STREAM else 'unpack-to-disk'} mode, {args.workers} workers)", flush=True)
     with ThreadPoolExecutor(args.workers) as ex:
         futs = [ex.submit(one, args.root, s, m, Path(args.tmp)) for s, m in jobs]
         for f in as_completed(futs):

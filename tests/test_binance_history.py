@@ -64,3 +64,16 @@ def test_missing_days_are_filled_from_daily_files(tmp_path, monkeypatch):
     assert "1 days filled from daily files" in msg and "1 days MISSING" in msg, msg
     m = json.loads(Path(root, "binance_history", "manifest", "BTCUSDT-2022-11.json").read_text())
     assert m["days_from_daily_files"] == [5] and m["days_missing"] == [6] and m["rows"] == 29
+
+
+def test_streaming_and_unpacked_paths_agree(tmp_path):
+    rows = [f"{i},{100 + i / 10},0.1,10,{1667260800000 + i * 1000},{'True' if i % 2 else 'False'},True"
+            for i in range(1, 2000)]
+    zp = _zip(tmp_path, "2022-11", rows, header=True)
+    a = tmp_path / "a.parquet"
+    st = bh.zip_stream_to_parquet(zp, a)
+    with zipfile.ZipFile(zp) as z:
+        z.extract(z.namelist()[0], tmp_path / "x")
+    b = tmp_path / "b.parquet"
+    bh.csv_to_parquet(next((tmp_path / "x").iterdir()), b)
+    assert pl.read_parquet(a).equals(pl.read_parquet(b)) and st["rows"] == 1999 and st["time_unit"] == "ms"
