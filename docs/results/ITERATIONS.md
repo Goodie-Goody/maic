@@ -148,3 +148,16 @@ instead of it. Code: `src/maic/money_sim.py` (round 2 section), `pipeline/09b_mo
   information, so this choice cannot tune the models.
 * **Stage 2, once:** frozen models, baselines, placebo and oracle with the chosen reaction.
   Any override of the choice is logged here with the reason.
+
+### Round 2 stage 1 result (5 Dec 2026): no reaction pays; stopped by the pre-set rule
+
+* **The prize is small.** Unscheduled orders, refill 1 min: a plain TWAP order that meets a stress
+  event pays 0.62 bps vs 0.50 bps otherwise at 50% size (+0.12 bps, about 25% more, i.e. ~12 USDT per
+  1m traded). At 25% / 100% size the extra is +0.07 / +0.18 bps. Only ~1.2% of orders meet an event.
+* **Even perfect foresight cannot capture it** (event orders, 50%, refill 1 min): pause −0.03 bps,
+  bump2 −0.18, speed −0.21, dump −0.97; every interval below zero. Speed only "wins" (+0.03) when
+  refill is instant (τ = 0), i.e. when fast trading is free, which is not realistic.
+* **Stage 2 was not run**, as the protocol required. Conclusion for the paper: the warnings are
+  statistically real, but for slicing a small-to-mid order the cost at stake is about a tenth of a bp,
+  less than any reaction gives up. Their value is risk information (knowing the book is about to
+  thin), not execution-cost savings. Reported with round 1, as an honest negative result.

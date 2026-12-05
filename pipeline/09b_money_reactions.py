@@ -93,7 +93,7 @@ def run_asset(cfg, a, pol, reactions, sizes, windows, every, threads, H):
             continue
         W = warn_at_offsets(orders, w)
         for r in reactions:
-            plans[f"{name} | {r}" if len(reactions) > 1 else name] = schedule(r, W)
+            plans[f"{name} · {r}" if len(reactions) > 1 else name] = schedule(r, W)
     base = orders.select("asset", "order_id", "fold", "arrival", "side").with_columns(
         pl.Series("unscheduled", unsched), pl.Series("met_event", met))
     rows, fit_rows = [], []
@@ -218,7 +218,7 @@ def main():
                            & (pl.col("tau_min") == MAIN_TAU)).sort("save_bps", descending=True)
         best = cand.row(0, named=True) if cand.height else None
         pays = best is not None and best["ci_low"] > 0
-        choice = {"reaction": best["policy"].split(" | ")[1] if pays else None,
+        choice = {"reaction": best["policy"].split(" · ")[1] if pays else None,
                   "rule": "largest perfect-foresight saving; unscheduled orders that met an event; 50% size; "
                           "tau 1 min; 95% CI above zero",
                   "candidates": cand.select("policy", "save_bps", "ci_low", "ci_high").to_dicts()}

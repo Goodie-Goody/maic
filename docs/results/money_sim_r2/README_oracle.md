@@ -25,69 +25,69 @@ Saving vs TWAP in bps per order (positive = cheaper). Book refill time tau in mi
 
 | tau_min | policy | n_orders | share_dumped | save_bps | ci_low | ci_high | save_usdt_per_1m |
 |---|---|---|---|---|---|---|---|
-| 0.0 | Perfect foresight | bump2 | 2359 | 1.0 | -0.1806 | -0.1916 | -0.1697 | -18.1 |
-| 0.0 | Perfect foresight | dump | 2359 | 1.0 | -0.9722 | -1.0194 | -0.9307 | -97.2 |
-| 0.0 | Perfect foresight | pause | 2359 | 1.0 | -0.0334 | -0.049 | -0.0218 | -3.3 |
-| 0.0 | Perfect foresight | speed | 2359 | 1.0 | 0.0317 | 0.0224 | 0.0418 | 3.2 |
-| 1.0 | Perfect foresight | bump2 | 2346 | 1.0 | -0.1811 | -0.1923 | -0.1702 | -18.1 |
-| 1.0 | Perfect foresight | dump | 2346 | 1.0 | -0.9668 | -1.0141 | -0.9253 | -96.7 |
-| 1.0 | Perfect foresight | pause | 2346 | 1.0 | -0.0334 | -0.0493 | -0.0217 | -3.3 |
-| 1.0 | Perfect foresight | speed | 2346 | 1.0 | -0.2129 | -0.2275 | -0.1983 | -21.3 |
-| 5.0 | Perfect foresight | bump2 | 2274 | 1.0 | -0.1898 | -0.2024 | -0.1762 | -19.0 |
-| 5.0 | Perfect foresight | dump | 2274 | 1.0 | -0.704 | -0.7442 | -0.6687 | -70.4 |
-| 5.0 | Perfect foresight | pause | 2274 | 1.0 | -0.0306 | -0.0498 | -0.0157 | -3.1 |
-| 5.0 | Perfect foresight | speed | 2274 | 1.0 | -0.4587 | -0.484 | -0.4318 | -45.9 |
+| 0.0 | Perfect foresight · bump2 | 2359 | 1.0 | -0.1806 | -0.1916 | -0.1697 | -18.1 |
+| 0.0 | Perfect foresight · dump | 2359 | 1.0 | -0.9722 | -1.0194 | -0.9307 | -97.2 |
+| 0.0 | Perfect foresight · pause | 2359 | 1.0 | -0.0334 | -0.049 | -0.0218 | -3.3 |
+| 0.0 | Perfect foresight · speed | 2359 | 1.0 | 0.0317 | 0.0224 | 0.0418 | 3.2 |
+| 1.0 | Perfect foresight · bump2 | 2346 | 1.0 | -0.1811 | -0.1923 | -0.1702 | -18.1 |
+| 1.0 | Perfect foresight · dump | 2346 | 1.0 | -0.9668 | -1.0141 | -0.9253 | -96.7 |
+| 1.0 | Perfect foresight · pause | 2346 | 1.0 | -0.0334 | -0.0493 | -0.0217 | -3.3 |
+| 1.0 | Perfect foresight · speed | 2346 | 1.0 | -0.2129 | -0.2275 | -0.1983 | -21.3 |
+| 5.0 | Perfect foresight · bump2 | 2274 | 1.0 | -0.1898 | -0.2024 | -0.1762 | -19.0 |
+| 5.0 | Perfect foresight · dump | 2274 | 1.0 | -0.704 | -0.7442 | -0.6687 | -70.4 |
+| 5.0 | Perfect foresight · pause | 2274 | 1.0 | -0.0306 | -0.0498 | -0.0157 | -3.1 |
+| 5.0 | Perfect foresight · speed | 2274 | 1.0 | -0.4587 | -0.484 | -0.4318 | -45.9 |
 
 ## unscheduled rows, all orders
 
 | tau_min | policy | n_orders | share_dumped | save_bps | ci_low | ci_high | save_usdt_per_1m |
 |---|---|---|---|---|---|---|---|
-| 0.0 | Perfect foresight | bump2 | 201409 | 0.022 | -0.0033 | -0.0037 | -0.0029 | -0.3 |
-| 0.0 | Perfect foresight | dump | 201409 | 0.022 | -0.0146 | -0.0164 | -0.0131 | -1.5 |
-| 0.0 | Perfect foresight | pause | 201409 | 0.025 | -0.0015 | -0.0017 | -0.0012 | -0.1 |
-| 0.0 | Perfect foresight | speed | 201409 | 0.022 | 0.0004 | 0.0002 | 0.0005 | 0.0 |
-| 1.0 | Perfect foresight | bump2 | 201330 | 0.021 | -0.0033 | -0.0037 | -0.0029 | -0.3 |
-| 1.0 | Perfect foresight | dump | 201330 | 0.021 | -0.0144 | -0.0163 | -0.0129 | -1.4 |
-| 1.0 | Perfect foresight | pause | 201330 | 0.025 | -0.0015 | -0.0017 | -0.0012 | -0.1 |
-| 1.0 | Perfect foresight | speed | 201330 | 0.021 | -0.0034 | -0.004 | -0.0031 | -0.3 |
-| 5.0 | Perfect foresight | bump2 | 195940 | 0.021 | -0.0034 | -0.004 | -0.0031 | -0.3 |
-| 5.0 | Perfect foresight | dump | 195940 | 0.021 | -0.0108 | -0.0122 | -0.0096 | -1.1 |
-| 5.0 | Perfect foresight | pause | 195940 | 0.025 | -0.0009 | -0.0012 | -0.0006 | -0.1 |
-| 5.0 | Perfect foresight | speed | 195940 | 0.021 | -0.0071 | -0.0081 | -0.0064 | -0.7 |
+| 0.0 | Perfect foresight · bump2 | 201409 | 0.022 | -0.0033 | -0.0037 | -0.0029 | -0.3 |
+| 0.0 | Perfect foresight · dump | 201409 | 0.022 | -0.0146 | -0.0164 | -0.0131 | -1.5 |
+| 0.0 | Perfect foresight · pause | 201409 | 0.025 | -0.0015 | -0.0017 | -0.0012 | -0.1 |
+| 0.0 | Perfect foresight · speed | 201409 | 0.022 | 0.0004 | 0.0002 | 0.0005 | 0.0 |
+| 1.0 | Perfect foresight · bump2 | 201330 | 0.021 | -0.0033 | -0.0037 | -0.0029 | -0.3 |
+| 1.0 | Perfect foresight · dump | 201330 | 0.021 | -0.0144 | -0.0163 | -0.0129 | -1.4 |
+| 1.0 | Perfect foresight · pause | 201330 | 0.025 | -0.0015 | -0.0017 | -0.0012 | -0.1 |
+| 1.0 | Perfect foresight · speed | 201330 | 0.021 | -0.0034 | -0.004 | -0.0031 | -0.3 |
+| 5.0 | Perfect foresight · bump2 | 195940 | 0.021 | -0.0034 | -0.004 | -0.0031 | -0.3 |
+| 5.0 | Perfect foresight · dump | 195940 | 0.021 | -0.0108 | -0.0122 | -0.0096 | -1.1 |
+| 5.0 | Perfect foresight · pause | 195940 | 0.025 | -0.0009 | -0.0012 | -0.0006 | -0.1 |
+| 5.0 | Perfect foresight · speed | 195940 | 0.021 | -0.0071 | -0.0081 | -0.0064 | -0.7 |
 
 ## all rows, met an event orders
 
 | tau_min | policy | n_orders | share_dumped | save_bps | ci_low | ci_high | save_usdt_per_1m |
 |---|---|---|---|---|---|---|---|
-| 0.0 | Perfect foresight | bump2 | 4043 | 1.0 | -0.1724 | -0.1803 | -0.1645 | -17.2 |
-| 0.0 | Perfect foresight | dump | 4043 | 1.0 | -0.9532 | -0.9889 | -0.9189 | -95.3 |
-| 0.0 | Perfect foresight | pause | 4043 | 1.0 | -0.0307 | -0.0427 | -0.0212 | -3.1 |
-| 0.0 | Perfect foresight | speed | 4043 | 1.0 | 0.0427 | 0.0358 | 0.05 | 4.3 |
-| 1.0 | Perfect foresight | bump2 | 4026 | 1.0 | -0.1731 | -0.181 | -0.1651 | -17.3 |
-| 1.0 | Perfect foresight | dump | 4026 | 1.0 | -0.9485 | -0.9844 | -0.9137 | -94.9 |
-| 1.0 | Perfect foresight | pause | 4026 | 1.0 | -0.0307 | -0.0428 | -0.0212 | -3.1 |
-| 1.0 | Perfect foresight | speed | 4026 | 1.0 | -0.1972 | -0.2094 | -0.1869 | -19.7 |
-| 5.0 | Perfect foresight | bump2 | 3898 | 1.0 | -0.1821 | -0.1917 | -0.172 | -18.2 |
-| 5.0 | Perfect foresight | dump | 3898 | 1.0 | -0.6843 | -0.7137 | -0.655 | -68.4 |
-| 5.0 | Perfect foresight | pause | 3898 | 1.0 | -0.0238 | -0.0393 | -0.0114 | -2.4 |
-| 5.0 | Perfect foresight | speed | 3898 | 1.0 | -0.4453 | -0.4644 | -0.4257 | -44.5 |
+| 0.0 | Perfect foresight · bump2 | 4043 | 1.0 | -0.1724 | -0.1803 | -0.1645 | -17.2 |
+| 0.0 | Perfect foresight · dump | 4043 | 1.0 | -0.9532 | -0.9889 | -0.9189 | -95.3 |
+| 0.0 | Perfect foresight · pause | 4043 | 1.0 | -0.0307 | -0.0427 | -0.0212 | -3.1 |
+| 0.0 | Perfect foresight · speed | 4043 | 1.0 | 0.0427 | 0.0358 | 0.05 | 4.3 |
+| 1.0 | Perfect foresight · bump2 | 4026 | 1.0 | -0.1731 | -0.181 | -0.1651 | -17.3 |
+| 1.0 | Perfect foresight · dump | 4026 | 1.0 | -0.9485 | -0.9844 | -0.9137 | -94.9 |
+| 1.0 | Perfect foresight · pause | 4026 | 1.0 | -0.0307 | -0.0428 | -0.0212 | -3.1 |
+| 1.0 | Perfect foresight · speed | 4026 | 1.0 | -0.1972 | -0.2094 | -0.1869 | -19.7 |
+| 5.0 | Perfect foresight · bump2 | 3898 | 1.0 | -0.1821 | -0.1917 | -0.172 | -18.2 |
+| 5.0 | Perfect foresight · dump | 3898 | 1.0 | -0.6843 | -0.7137 | -0.655 | -68.4 |
+| 5.0 | Perfect foresight · pause | 3898 | 1.0 | -0.0238 | -0.0393 | -0.0114 | -2.4 |
+| 5.0 | Perfect foresight · speed | 3898 | 1.0 | -0.4453 | -0.4644 | -0.4257 | -44.5 |
 
 ## all rows, all orders
 
 | tau_min | policy | n_orders | share_dumped | save_bps | ci_low | ci_high | save_usdt_per_1m |
 |---|---|---|---|---|---|---|---|
-| 0.0 | Perfect foresight | bump2 | 223873 | 0.031 | -0.0047 | -0.0052 | -0.0042 | -0.5 |
-| 0.0 | Perfect foresight | dump | 223873 | 0.031 | -0.0217 | -0.024 | -0.0199 | -2.2 |
-| 0.0 | Perfect foresight | pause | 223873 | 0.035 | -0.002 | -0.0023 | -0.0017 | -0.2 |
-| 0.0 | Perfect foresight | speed | 223873 | 0.031 | 0.0008 | 0.0006 | 0.0009 | 0.1 |
-| 1.0 | Perfect foresight | bump2 | 223782 | 0.031 | -0.0046 | -0.0052 | -0.0042 | -0.5 |
-| 1.0 | Perfect foresight | dump | 223782 | 0.031 | -0.0215 | -0.0238 | -0.0197 | -2.2 |
-| 1.0 | Perfect foresight | pause | 223782 | 0.034 | -0.002 | -0.0023 | -0.0017 | -0.2 |
-| 1.0 | Perfect foresight | speed | 223782 | 0.031 | -0.0049 | -0.0054 | -0.0044 | -0.5 |
-| 5.0 | Perfect foresight | bump2 | 217739 | 0.031 | -0.005 | -0.0056 | -0.0045 | -0.5 |
-| 5.0 | Perfect foresight | dump | 217739 | 0.031 | -0.016 | -0.0177 | -0.0146 | -1.6 |
-| 5.0 | Perfect foresight | pause | 217739 | 0.034 | -0.0013 | -0.0016 | -0.0009 | -0.1 |
-| 5.0 | Perfect foresight | speed | 217739 | 0.031 | -0.0105 | -0.0116 | -0.0096 | -1.1 |
+| 0.0 | Perfect foresight · bump2 | 223873 | 0.031 | -0.0047 | -0.0052 | -0.0042 | -0.5 |
+| 0.0 | Perfect foresight · dump | 223873 | 0.031 | -0.0217 | -0.024 | -0.0199 | -2.2 |
+| 0.0 | Perfect foresight · pause | 223873 | 0.035 | -0.002 | -0.0023 | -0.0017 | -0.2 |
+| 0.0 | Perfect foresight · speed | 223873 | 0.031 | 0.0008 | 0.0006 | 0.0009 | 0.1 |
+| 1.0 | Perfect foresight · bump2 | 223782 | 0.031 | -0.0046 | -0.0052 | -0.0042 | -0.5 |
+| 1.0 | Perfect foresight · dump | 223782 | 0.031 | -0.0215 | -0.0238 | -0.0197 | -2.2 |
+| 1.0 | Perfect foresight · pause | 223782 | 0.034 | -0.002 | -0.0023 | -0.0017 | -0.2 |
+| 1.0 | Perfect foresight · speed | 223782 | 0.031 | -0.0049 | -0.0054 | -0.0044 | -0.5 |
+| 5.0 | Perfect foresight · bump2 | 217739 | 0.031 | -0.005 | -0.0056 | -0.0045 | -0.5 |
+| 5.0 | Perfect foresight · dump | 217739 | 0.031 | -0.016 | -0.0177 | -0.0146 | -1.6 |
+| 5.0 | Perfect foresight · pause | 217739 | 0.034 | -0.0013 | -0.0016 | -0.0009 | -0.1 |
+| 5.0 | Perfect foresight · speed | 217739 | 0.031 | -0.0105 | -0.0116 | -0.0096 | -1.1 |
 
 ## Orders used (book valid for 60 min and every fill fits)
 
