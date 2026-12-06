@@ -188,3 +188,22 @@ and the Terra (7–13 May 2022) and FTX (6–12 Nov 2022) windows. Code: `src/ma
 `pipeline/12_partb_bars.py`, `pipeline/13_partb_proxy_check.py`. Also: the state-rule baseline now
 follows the target's direction (stress = above the line for "above" targets); no change for the
 depth targets used so far.
+
+### Part B step 1 result (6 Dec 2026): neither trade-based stand-in reproduces the depth events
+
+Selection bug fixed first: zero matches gave F1 = NaN, which sorted above sweep's 0.031 and picked
+Amihud; the rerun picks **sweep_bps_per_m**, as the rule intends. But the match is very weak: 16 of
+554 real depth events found within ±5 min (F1 0.031); Amihud 0 of 554.
+
+Diagnostic (`docs/results/partb/diagnose.md`) rules out a timing bug: the archive's and the provider's
+1-minute closes are identical at shift 0 (median difference 0.000 bps, all three coins), and sweep's
+few matches peak at ±1 minute. The weak match is real:
+
+* Around real depth events the **Amihud ratio falls** to about 0.5× its daily median at the start:
+  depth events come with a surge of trading, so price moved per USDT goes down, not up.
+* **Sweep cost rises only modestly** after the start (about 1.15–1.37×), far from its own 99th
+  percentile; around sweep events real depth is only about 0.9× normal.
+
+So in these liquid pairs, depth stress is a flow event (books empty while volume surges), and
+neither price-impact measure from trades marks the same minutes. Part B as designed cannot test the
+depth claims; what to do next is a creative-lead decision (not yet taken).
