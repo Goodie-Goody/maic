@@ -78,12 +78,14 @@ def main():
                                                 pl.col("real_found").sum(), pl.col("proxy_right").sum()).with_columns(
         (pl.col("real_found") / pl.col("real_events")).alias("recall"),
         (pl.col("proxy_right") / pl.col("proxy_events")).alias("precision")).with_columns(
-        (2 * pl.col("recall") * pl.col("precision") / (pl.col("recall") + pl.col("precision"))).alias("f1")
+        pl.when((pl.col("recall") + pl.col("precision")) > 0)
+        .then(2 * pl.col("recall") * pl.col("precision") / (pl.col("recall") + pl.col("precision")))
+        .otherwise(0.0).alias("f1")                       # no matches at all = F1 0, never NaN
     ).sort("tol_min", "proxy")
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     d.write_csv(out / "proxy_check.csv")
-    at5 = pooled.filter(pl.col("tol_min") == 5).sort("f1", descending=True)
+    at5 = pooled.filter(pl.col("tol_min") == 5).with_columns(pl.col("f1").fill_nan(0.0)).sort("f1", descending=True)
     choice = {"proxy": at5["proxy"][0], "rule": "higher pooled F1 at +-5 min, Binance BTC/ETH/SOL, Jul-Dec 2025",
               "pooled_at_5min": at5.to_dicts()}
     (out / "choice.json").write_text(json.dumps(choice, indent=2, default=str))
