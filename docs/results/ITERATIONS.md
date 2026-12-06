@@ -217,3 +217,13 @@ the past week, ≥ 2 min, 60-min cooldown) and the same selection rule (best poo
 Binance Jul–Dec 2025). **New minimum: F1 ≥ 0.25, otherwise Part B stops and only the round-1 finding is
 reported.** Labelled exploratory in the paper; the 2025 test quarters share months with the selection
 window, the 2022 crash windows do not. Run: `13_partb_proxy_check.py --round 2`.
+
+### Part B round 2 result and run setup (6 Dec 2026)
+
+Round 2 passes the minimum: **trades per minute**, pooled F1 0.349 at ±5 min (finds 226 of 554 real
+depth events, 31% of its events are real ones); USDT per minute 0.322; one-sided USDT 0.190
+(`docs/results/partb/proxy_check_r2.md`). Frozen as Part B's target, reported as exploratory.
+Run: `pipeline/15_partb_run.sh` (labels, baselines, frozen XGBoost/logistic on trade + clock + relative
+trade inputs, 18 quarterly folds Jul 2021 – Dec 2025, report, Terra and FTX case studies);
+configs `configs/partb/`. `08_case_study.py` generalised (runs, measure and labels as options; folds
+found by latest test start, so quarterly folds work); default behaviour unchanged.

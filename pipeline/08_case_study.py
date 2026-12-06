@@ -31,19 +31,28 @@ from maic.config import load_config  # noqa: E402
 
 RUNS = {"XGBoost": ("v2_xgboost_both_rel", "model"), "Logistic": ("v2_logreg_both_rel", "model"),
         "State rule": ("v2_baselines", "depth_vs_threshold")}
+# what is drawn (overridable for Part B, where the measure is trading activity, not depth)
+TXT = {"measure": "book_depth_2bps_min", "price": "mid_last", "ylabel": "depth\n(USDT)",
+       "measure_label": "depth within 2 bps of the price",
+       "line_label": "stress line (past 7 days, 1st percentile)"}
 
 
 def fold_for(rdir: Path, t: datetime) -> tuple[int, dict]:
+    """The test fold whose period contains t: the latest test start at or before t (monthly or
+    quarterly folds; test periods follow each other)."""
     res = json.loads((rdir / "metrics.json").read_text())
+    best = None
     for f in res["folds"]:
         if "skipped" in f:
             continue
         start = datetime.fromisoformat(f["test_start"])
         if start.tzinfo is None:
             start = start.replace(tzinfo=timezone.utc)
-        if start <= t < start + timedelta(days=31) and start.month == t.month:
-            return f["fold"], f
-    raise ValueError(f"no test fold covers {t} in {rdir}")
+        if start <= t and (best is None or start > best[0]):
+            best = (start, f)
+    if best is None:
+        raise ValueError(f"no test fold covers {t} in {rdir}")
+    return best[1]["fold"], best[1]
 
 
 def main():
@@ -53,7 +62,21 @@ def main():
     ap.add_argument("--end", default="2025-10-11T06:00:00+00:00")
     ap.add_argument("--name", default="crash_2025_10_10")
     ap.add_argument("--results", default=str(ROOT / "results"))
+    ap.add_argument("--runs", help='label=run:column,... e.g. "XGBoost=pb_xgboost:model,State rule=pb_baselines:depth_vs_threshold"')
+    ap.add_argument("--price-col", default=TXT["price"])
+    ap.add_argument("--measure-col", default=TXT["measure"])
+    ap.add_argument("--ylabel", default=TXT["ylabel"])
+    ap.add_argument("--measure-label", default=TXT["measure_label"])
+    ap.add_argument("--line-label", default=TXT["line_label"])
     args = ap.parse_args()
+    if args.runs:
+        RUNS.clear()
+        for part in args.runs.split(","):
+            label, spec = part.split("=")
+            run, col = spec.split(":")
+            RUNS[label.strip()] = (run.strip(), col.strip())
+    TXT.update(measure=args.measure_col, price=args.price_col, ylabel=args.ylabel.replace("\\n", "\n"),
+               measure_label=args.measure_label, line_label=args.line_label)
     cfg = load_config(args.config)
     t0, t1 = datetime.fromisoformat(args.start), datetime.fromisoformat(args.end)
     ym = t0.strftime("%Y-%m")
@@ -74,10 +97,14 @@ def main():
 
     frames, evs = [], []
     for a in series:
-        f = io.read_parquet(io.join(cfg.data_root, cfg.features_dir, a, f"{ym}.parquet"),
-                            columns=["time", "mid_last", "book_depth_2bps_min"])
+        from_labels = TXT["measure"] == "measure"          # Part B: the target's measure lives in the labels
+        fcols = ["time", TXT["price"]] + ([] if from_labels else [TXT["measure"]])
+        f = io.read_parquet(io.join(cfg.data_root, cfg.features_dir, a, f"{ym}.parquet"), columns=fcols)
         lab = io.read_parquet(io.join(cfg.data_root, cfg.labels_dir, a, f"{ym}.parquet"),
-                              columns=["time", "threshold", "known"])
+                              columns=["time", "threshold", "known"] + (["measure"] if from_labels else []))
+        f = f.rename({TXT["price"]: "mid_last"} | ({} if from_labels else {TXT["measure"]: "book_depth_2bps_min"}))
+        if from_labels:
+            lab = lab.rename({"measure": "book_depth_2bps_min"})
         d = win(f.join(lab, on="time", how="left")).with_columns(pl.lit(a).alias("asset"))
         frames.append(d)
         e = io.read_parquet(io.join(cfg.data_root, cfg.events_dir, f"{a}.parquet"))
@@ -168,7 +195,7 @@ def plot(df, events, series, name, t0, t1, path):
         ax.plot(t, depth, color=ink, lw=0.8, zorder=3)
         ax.plot(t, d["threshold"].to_numpy(), color=line_color, lw=1.2, ls=(0, (4, 2)), zorder=4)
         ax.set_yscale("log")
-        ax.set_ylabel("depth\n(USDT)", fontsize=8)
+        ax.set_ylabel(TXT["ylabel"], fontsize=8)
         ax.tick_params(labelsize=7, labelbottom=False)
         ax.grid(axis="y", color="#EEEEEE", lw=0.6)
         ax.text(0.005, 0.95, a.replace(".", "  ").replace("USDT", "/USDT"), transform=ax.transAxes,
@@ -191,8 +218,8 @@ def plot(df, events, series, name, t0, t1, path):
     axes[-1].xaxis.set_major_formatter(mdates.DateFormatter("%d %b\n%H:%M"))
     axes[-1].set_xlim(t0.replace(tzinfo=None), t1.replace(tzinfo=None))
     axes[-1].set_xlabel("time (UTC)", fontsize=8)
-    handles = [Line2D([], [], color=ink, lw=1, label="depth within 2 bps of the price"),
-               Line2D([], [], color=line_color, lw=1.2, ls=(0, (4, 2)), label="stress line (past 7 days, 1st percentile)"),
+    handles = [Line2D([], [], color=ink, lw=1, label=TXT["measure_label"]),
+               Line2D([], [], color=line_color, lw=1.2, ls=(0, (4, 2)), label=TXT["line_label"]),
                Patch(color=ev_color, alpha=0.3, label="stress event"),
                Patch(color=gap_color, label="book not valid / unknown")] + \
               [Patch(color=c, label=f"{k} warning") for k, c in colors.items()]

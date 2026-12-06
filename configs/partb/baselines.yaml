@@ -1,0 +1,12 @@
+extends: base.yaml
+name: pb_baselines
+model:
+  name: none
+baselines:
+  - base_rate
+  - clock
+  - rule:RV_300s:above
+  - depth_vs_threshold    # here: trades per minute vs its own surge line (the "state rule")
+  - recent_same
+  - recent_other
+  - hmm

@@ -83,3 +83,16 @@ def test_surge_candidates():
     c = add_surge_candidates(b)
     assert c["trades_per_min"].to_list() == [4.0, None] and c["usdt_per_min"].to_list() == [500.0, None]
     assert c["one_sided_usdt_per_min"].to_list() == [300.0, None]
+
+
+def test_state_rule_points_the_right_way_for_above_targets():
+    from dataclasses import replace
+
+    from maic.config import EventConfig, ExperimentConfig
+    from maic.experiment import score_baselines
+    df = pl.DataFrame({"measure": [1.0, 5.0, 20.0], "threshold": [10.0, 10.0, 10.0], "target": [0, 0, 1]})
+    for direction, best in (("above", 2), ("below", 0)):
+        cfg = ExperimentConfig(name="x", baselines=["depth_vs_threshold"],
+                               events=replace(EventConfig(), direction=direction))
+        _, _, te = score_baselines(cfg, df, df, None)["depth_vs_threshold"]
+        assert int(np.argmax(te)) == best                     # highest score = furthest past the line

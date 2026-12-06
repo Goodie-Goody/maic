@@ -1,0 +1,43 @@
+# Part B (EXPLORATORY round 2, 6 Dec 2026): Binance trades 2021-2025, trading-surge target.
+# Design: docs/results/PARTB_DESIGN.md + ITERATIONS.md (round 2). Inherits everything else from v2_base.
+extends: ../v2_base.yaml
+name: pb_base
+assets: [binance.BTCUSDT, binance.ETHUSDT, binance.SOLUSDT]
+holdout_venues: []
+features_dir: binance_history/features
+labels_dir: binance_history/labels_surge
+events_dir: binance_history/events_surge
+feature_line_labels_dir: binance_history/labels_surge
+events:
+  measure: trades_per_min          # chosen on the Jul-Dec 2025 overlap (F1 0.35 vs real depth events)
+  direction: above
+  quantile: 0.99
+  lookback_minutes: 10080
+  min_duration_minutes: 2
+  cooldown_minutes: 60
+  horizon_minutes: 30
+# the stand-in columns and burst sums are not inputs (the frozen recipes never had them)
+drop_feature_prefixes: [VWAP_, amihud_, sweep_, n_bursts]
+baseline_rules:
+  - [RV_300s, above]
+split:
+  embargo_minutes: 60
+  folds:                           # expanding window from Jan 2021, one test QUARTER per fold (18 folds)
+    - ["2021-01-01", "2021-07-01", "2021-07-01", "2021-10-01"]
+    - ["2021-01-01", "2021-10-01", "2021-10-01", "2022-01-01"]
+    - ["2021-01-01", "2022-01-01", "2022-01-01", "2022-04-01"]
+    - ["2021-01-01", "2022-04-01", "2022-04-01", "2022-07-01"]
+    - ["2021-01-01", "2022-07-01", "2022-07-01", "2022-10-01"]
+    - ["2021-01-01", "2022-10-01", "2022-10-01", "2023-01-01"]
+    - ["2021-01-01", "2023-01-01", "2023-01-01", "2023-04-01"]
+    - ["2021-01-01", "2023-04-01", "2023-04-01", "2023-07-01"]
+    - ["2021-01-01", "2023-07-01", "2023-07-01", "2023-10-01"]
+    - ["2021-01-01", "2023-10-01", "2023-10-01", "2024-01-01"]
+    - ["2021-01-01", "2024-01-01", "2024-01-01", "2024-04-01"]
+    - ["2021-01-01", "2024-04-01", "2024-04-01", "2024-07-01"]
+    - ["2021-01-01", "2024-07-01", "2024-07-01", "2024-10-01"]
+    - ["2021-01-01", "2024-10-01", "2024-10-01", "2025-01-01"]
+    - ["2021-01-01", "2025-01-01", "2025-01-01", "2025-04-01"]
+    - ["2021-01-01", "2025-04-01", "2025-04-01", "2025-07-01"]
+    - ["2021-01-01", "2025-07-01", "2025-07-01", "2025-10-01"]
+    - ["2021-01-01", "2025-10-01", "2025-10-01", "2026-01-01"]

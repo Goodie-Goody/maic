@@ -1,0 +1,6 @@
+# frozen recipe, trade-only inputs (no order book before Jun 2025)
+extends: base.yaml
+name: pb_xgboost
+feature_groups: [trade, clock, relative]
+model:
+  name: xgboost
