@@ -70,6 +70,9 @@ def main():
     ap.add_argument("--measure-label", default=TXT["measure_label"])
     ap.add_argument("--line-label", default=TXT["line_label"])
     ap.add_argument("--scope", default=TXT["scope"])
+    ap.add_argument("--ncols", type=int, default=2, help="figure columns (venues side by side)")
+    ap.add_argument("--replot", action="store_true",
+                    help="redraw the figure from the saved window.csv / events.csv only (no data access)")
     ap.add_argument("--gap-label", default=TXT["gap_label"])
     args = ap.parse_args()
     if args.runs:
@@ -86,6 +89,15 @@ def main():
     ym = t0.strftime("%Y-%m")
     out = ROOT / "docs" / "results" / "case_study" / args.name
     out.mkdir(parents=True, exist_ok=True)
+    if args.replot:
+        tcols = {"time": pl.Datetime("us", "UTC")}
+        df = pl.read_csv(out / "window.csv", try_parse_dates=True).with_columns(
+            pl.col("time").cast(pl.Datetime("us", "UTC")))
+        events = pl.read_csv(out / "events.csv", try_parse_dates=True).with_columns(
+            pl.col("start").cast(pl.Datetime("us", "UTC")))
+        series = [a for a in cfg.assets if a in set(df["asset"].unique())]
+        plot(df, events, series, args.name, t0, t1, out / "figure.png", args.ncols)
+        return
     series = [a for a in cfg.assets if a.split(".")[0] not in set(cfg.holdout_venues or [])]
     win = lambda df: df.filter((pl.col("time") > t0) & (pl.col("time") <= t1))  # noqa: E731
 
@@ -143,7 +155,7 @@ def main():
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
-    plot(df, events, series, args.name, t0, t1, out / "figure.png")
+    plot(df, events, series, args.name, t0, t1, out / "figure.png", args.ncols)
 
 
 def runs_of(t, on):
@@ -162,7 +174,7 @@ def runs_of(t, on):
     return out
 
 
-def plot(df, events, series, name, t0, t1, path):
+def plot(df, events, series, name, t0, t1, path, ncols=1):
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -181,14 +193,18 @@ def plot(df, events, series, name, t0, t1, path):
     plt.rcParams.update({"text.color": ink, "axes.labelcolor": ink, "xtick.color": "#555555",
                          "ytick.color": "#555555", "axes.edgecolor": "#999999"})
     n = len(series)
-    fig = plt.figure(figsize=(11, 2.55 * n + 1.2))
-    gs = fig.add_gridspec(2 * n, 1, height_ratios=[3, 1.1] * n, hspace=0.08)
-    axes = []
+    nc = max(1, min(ncols, n))
+    nr = -(-n // nc)                                     # rows per column
+    fig = plt.figure(figsize=(5.6 * nc + 0.6, 2.7 * nr + 1.3))
+    gs = fig.add_gridspec(2 * nr, nc, height_ratios=[3, 1.15] * nr, hspace=0.1, wspace=0.28)
+    axes, first = [], None
     for k, a in enumerate(series):
         d = df.filter(pl.col("asset") == a).sort("time")
         t = d["time"].dt.replace_time_zone(None).to_numpy()
-        ax = fig.add_subplot(gs[2 * k], sharex=axes[0] if axes else None)
-        st = fig.add_subplot(gs[2 * k + 1], sharex=ax)
+        row, col = k % nr, k // nr                        # fill a column (one venue) before the next
+        ax = fig.add_subplot(gs[2 * row, col], sharex=first)
+        first = first or ax
+        st = fig.add_subplot(gs[2 * row + 1, col], sharex=ax)
         axes += [ax, st]
         for e in events.filter(pl.col("asset") == a).iter_rows(named=True):
             s0 = e["start"].replace(tzinfo=None)
@@ -199,11 +215,11 @@ def plot(df, events, series, name, t0, t1, path):
         ax.plot(t, depth, color=ink, lw=0.8, zorder=3)
         ax.plot(t, d["threshold"].to_numpy(), color=line_color, lw=1.2, ls=(0, (4, 2)), zorder=4)
         ax.set_yscale("log")
-        ax.set_ylabel(TXT["ylabel"], fontsize=8)
-        ax.tick_params(labelsize=7, labelbottom=False)
+        ax.set_ylabel(TXT["ylabel"], fontsize=8.5)
+        ax.tick_params(labelsize=8, labelbottom=False)
         ax.grid(axis="y", color="#EEEEEE", lw=0.6)
         ax.text(0.005, 0.95, a.replace(".", "  ").replace("USDT", "/USDT"), transform=ax.transAxes,
-                fontsize=9, fontweight="bold", va="top", ha="left",
+                fontsize=9.5, fontweight="bold", va="top", ha="left",
                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.8, pad=1.5))
         # warning strip: one row per scorer, plus minutes with no valid book
         labels = list(RUNS)
@@ -213,25 +229,28 @@ def plot(df, events, series, name, t0, t1, path):
         known = d["known"].fill_null(False).to_numpy()
         st.broken_barh(runs_of(t, ~known), (-0.4, 0.8), color=gap_color, lw=0)
         st.set_yticks(range(len(labels) + 1))
-        st.set_yticklabels(["no data"] + labels[::-1], fontsize=7)
+        st.set_yticklabels(["no data"] + labels[::-1], fontsize=8)
         st.set_ylim(-0.6, len(labels) + 0.6)
-        st.tick_params(axis="x", labelsize=7, labelbottom=(k == n - 1))
+        last_row = row == nr - 1 or k == n - 1
+        st.tick_params(axis="x", labelsize=8, labelbottom=last_row)
+        if last_row:
+            st.xaxis.set_major_formatter(mdates.DateFormatter("%d %b\n%H:%M"))
+            st.set_xlabel("time (UTC)", fontsize=8.5)
         for sp in ("top", "right"):
             ax.spines[sp].set_visible(False)
             st.spines[sp].set_visible(False)
-    axes[-1].xaxis.set_major_formatter(mdates.DateFormatter("%d %b\n%H:%M"))
-    axes[-1].set_xlim(t0.replace(tzinfo=None), t1.replace(tzinfo=None))
-    axes[-1].set_xlabel("time (UTC)", fontsize=8)
+    first.set_xlim(t0.replace(tzinfo=None), t1.replace(tzinfo=None))
     handles = [Line2D([], [], color=ink, lw=1, label=TXT["measure_label"]),
                Line2D([], [], color=line_color, lw=1.2, ls=(0, (4, 2)), label=TXT["line_label"]),
                Patch(color=ev_color, alpha=0.3, label="stress event"),
                Patch(color=gap_color, label=TXT["gap_label"])] + \
               [Patch(color=c, label=f"{k} warning") for k, c in colors.items()]
-    fig.legend(handles=handles, loc="upper center", ncol=4, fontsize=7.5, frameon=False,
+    fig.legend(handles=handles, loc="upper center", ncol=4, fontsize=8.5, frameon=False,
                bbox_to_anchor=(0.5, 1 - 0.25 / fig.get_figheight()))
     fig.suptitle(f"Warnings around the {t0:%d %b %Y} crash ({TXT['scope']})",
                  fontsize=10.5, y=1 - 0.02 / fig.get_figheight() * 10)
-    fig.subplots_adjust(top=1 - 1.0 / fig.get_figheight(), bottom=0.6 / fig.get_figheight(), left=0.1, right=0.98)
+    fig.subplots_adjust(top=1 - 1.05 / fig.get_figheight(), bottom=0.65 / fig.get_figheight(),
+                        left=0.08 if nc > 1 else 0.1, right=0.97)
     fig.savefig(path, dpi=150)
     print(f"[ok] figure: {path}")
 
