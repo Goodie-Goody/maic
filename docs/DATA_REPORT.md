@@ -401,6 +401,31 @@ baseline and the paper must show the models beat it.
 * No duplicate or impossible trades found in spot checks; full counts come
   from checkpoint 1.
 
+## 9b. Part B: Binance spot trade history, 2021–2025 (downloaded 5–6 Dec 2026)
+
+Used only for Part B (out-of-sample crash test: Terra, May 2022; FTX, Nov 2022). Trades only, no
+order book. Source: Binance's free public archive, data.binance.vision (spot, monthly trade files).
+Code: `pipeline/01c_binance_history.py` (download, SHA-256 check, parquet), summary
+`pipeline/01d_binance_history_summary.py`; full table `docs/quality/binance_history.md` / `.csv`.
+Stored at `{data_root}/binance_history/trades/{SYMBOL}/{YYYY-MM}.parquet`, one manifest per month.
+
+| Symbol | Months | Trades | Trade ids missing | Out of order |
+|---|---|---|---|---|
+| BTCUSDT | 60 | 5,186,922,567 | 0 | 0 |
+| ETHUSDT | 60 | 3,168,156,905 | 0 | 0 |
+| SOLUSDT | 60 | 1,800,542,968 | 0 | 0 |
+| **Total** | 180 | **10,155,622,440** | 0 | 0 |
+
+* **Every month's file passed Binance's checksum.** No month is absent for any symbol.
+* **Discrepancy: Binance's own BTCUSDT March 2023 monthly file is incomplete.** It ends on 12 March;
+  the 19 days from 13 to 31 March are missing from it. They were filled from Binance's daily files for
+  those days. After filling, trade ids run without a gap (0 missing ids, 225,288,488 trades), so no
+  trade is lost. v1 hit the same gap and filled it the same way, but did not document it.
+* **Timestamp units changed.** Files up to December 2024 use milliseconds, from January 2025
+  microseconds (a Binance format change). Detected per file and stored uniformly as microseconds, UTC.
+* **Trade ids are continuous in every month** (id max − id min + 1 = rows), and no trade's time runs
+  backwards within a month.
+
 ## 10. Open items
 
 - [x] Per-month gap / heal / repair counts for all series (`docs/quality/series_months.csv`)
