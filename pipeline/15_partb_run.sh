@@ -19,7 +19,8 @@ for w in "terra_2022|2022-05-07T00:00:00+00:00|2022-05-14T00:00:00+00:00" "ftx_2
   IFS='|' read -r name t0 t1 <<< "$w"
   step python pipeline/08_case_study.py --config $C/base.yaml --name partb_$name --start "$t0" --end "$t1" \
        --runs "$RUNS" --price-col close --measure-col measure --ylabel 'trades\nper min' \
-       --measure-label "trades per minute" --line-label "surge line (past 7 days, 99th percentile)"
+       --measure-label "trades per minute" --line-label "surge line (past 7 days, 99th percentile)" \
+       --scope "Binance spot, test quarter, frozen recipes, trade-only inputs" --gap-label "no trades / unknown"
 done
 echo "=== all done $(date)"
 git add docs/results/partb docs/results/case_study/partb_* && git commit -m "Part B (exploratory): walk-forward 2021-2025 and Terra/FTX case studies" && \

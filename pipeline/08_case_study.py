@@ -34,7 +34,8 @@ RUNS = {"XGBoost": ("v2_xgboost_both_rel", "model"), "Logistic": ("v2_logreg_bot
 # what is drawn (overridable for Part B, where the measure is trading activity, not depth)
 TXT = {"measure": "book_depth_2bps_min", "price": "mid_last", "ylabel": "depth\n(USDT)",
        "measure_label": "depth within 2 bps of the price",
-       "line_label": "stress line (past 7 days, 1st percentile)"}
+       "line_label": "stress line (past 7 days, 1st percentile)",
+       "scope": "Binance and Bybit spot, test month, frozen models", "gap_label": "book not valid / unknown"}
 
 
 def fold_for(rdir: Path, t: datetime) -> tuple[int, dict]:
@@ -68,6 +69,8 @@ def main():
     ap.add_argument("--ylabel", default=TXT["ylabel"])
     ap.add_argument("--measure-label", default=TXT["measure_label"])
     ap.add_argument("--line-label", default=TXT["line_label"])
+    ap.add_argument("--scope", default=TXT["scope"])
+    ap.add_argument("--gap-label", default=TXT["gap_label"])
     args = ap.parse_args()
     if args.runs:
         RUNS.clear()
@@ -76,7 +79,8 @@ def main():
             run, col = spec.split(":")
             RUNS[label.strip()] = (run.strip(), col.strip())
     TXT.update(measure=args.measure_col, price=args.price_col, ylabel=args.ylabel.replace("\\n", "\n"),
-               measure_label=args.measure_label, line_label=args.line_label)
+               measure_label=args.measure_label, line_label=args.line_label, scope=args.scope,
+               gap_label=args.gap_label)
     cfg = load_config(args.config)
     t0, t1 = datetime.fromisoformat(args.start), datetime.fromisoformat(args.end)
     ym = t0.strftime("%Y-%m")
@@ -221,11 +225,11 @@ def plot(df, events, series, name, t0, t1, path):
     handles = [Line2D([], [], color=ink, lw=1, label=TXT["measure_label"]),
                Line2D([], [], color=line_color, lw=1.2, ls=(0, (4, 2)), label=TXT["line_label"]),
                Patch(color=ev_color, alpha=0.3, label="stress event"),
-               Patch(color=gap_color, label="book not valid / unknown")] + \
+               Patch(color=gap_color, label=TXT["gap_label"])] + \
               [Patch(color=c, label=f"{k} warning") for k, c in colors.items()]
     fig.legend(handles=handles, loc="upper center", ncol=4, fontsize=7.5, frameon=False,
                bbox_to_anchor=(0.5, 1 - 0.25 / fig.get_figheight()))
-    fig.suptitle(f"Warnings around the {t0:%d %b %Y} crash (Binance and Bybit spot, test month, frozen models)",
+    fig.suptitle(f"Warnings around the {t0:%d %b %Y} crash ({TXT['scope']})",
                  fontsize=10.5, y=1 - 0.02 / fig.get_figheight() * 10)
     fig.subplots_adjust(top=1 - 1.0 / fig.get_figheight(), bottom=0.6 / fig.get_figheight(), left=0.1, right=0.98)
     fig.savefig(path, dpi=150)

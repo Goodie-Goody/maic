@@ -227,3 +227,11 @@ Run: `pipeline/15_partb_run.sh` (labels, baselines, frozen XGBoost/logistic on t
 trade inputs, 18 quarterly folds Jul 2021 – Dec 2025, report, Terra and FTX case studies);
 configs `configs/partb/`. `08_case_study.py` generalised (runs, measure and labels as options; folds
 found by latest test start, so quarterly folds work); default behaviour unchanged.
+
+### Part B results (6 Dec 2026): `docs/results/partb/RESULTS.md`
+
+XGBoost beats the clock and the state rule pooled over 2021–2025, all rows and off-schedule
+(+0.022 and +0.007 vs the state rule); logistic ties the clock on all rows. At 5% budget and in the
+Terra and FTX crash weeks the state rule catches the most events and XGBoost the fewest (milder than
+10 Oct 2025). Case-study figure title/legend made configurable (Part B figures said "Binance and Bybit,
+test month"; rerun with `--scope`); numbers unaffected.
