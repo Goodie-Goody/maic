@@ -1,0 +1,733 @@
+symbol,around,series,k,median
+BTCUSDT,real depth events,amihud_bps_per_m,-30,1.1309042908352263
+BTCUSDT,real depth events,amihud_bps_per_m,-29,1.0592564227166386
+BTCUSDT,real depth events,amihud_bps_per_m,-28,1.0371883380341331
+BTCUSDT,real depth events,amihud_bps_per_m,-27,1.1284444517764542
+BTCUSDT,real depth events,amihud_bps_per_m,-26,1.0703704252565616
+BTCUSDT,real depth events,amihud_bps_per_m,-25,0.9759524722634876
+BTCUSDT,real depth events,amihud_bps_per_m,-24,0.9199437527428899
+BTCUSDT,real depth events,amihud_bps_per_m,-23,1.041554393037384
+BTCUSDT,real depth events,amihud_bps_per_m,-22,0.9845826423683136
+BTCUSDT,real depth events,amihud_bps_per_m,-21,0.8557121490471532
+BTCUSDT,real depth events,amihud_bps_per_m,-20,0.8428960671466743
+BTCUSDT,real depth events,amihud_bps_per_m,-19,0.8738732453859588
+BTCUSDT,real depth events,amihud_bps_per_m,-18,0.8291205009175022
+BTCUSDT,real depth events,amihud_bps_per_m,-17,0.9155423289141608
+BTCUSDT,real depth events,amihud_bps_per_m,-16,0.9650867538713701
+BTCUSDT,real depth events,amihud_bps_per_m,-15,0.9789100485885363
+BTCUSDT,real depth events,amihud_bps_per_m,-14,0.9907724718616633
+BTCUSDT,real depth events,amihud_bps_per_m,-13,0.9846251936311207
+BTCUSDT,real depth events,amihud_bps_per_m,-12,0.8956540258210461
+BTCUSDT,real depth events,amihud_bps_per_m,-11,0.7786044247625228
+BTCUSDT,real depth events,amihud_bps_per_m,-10,0.9027569325620017
+BTCUSDT,real depth events,amihud_bps_per_m,-9,1.0106361659433325
+BTCUSDT,real depth events,amihud_bps_per_m,-8,0.9550267987710158
+BTCUSDT,real depth events,amihud_bps_per_m,-7,0.8891694655453708
+BTCUSDT,real depth events,amihud_bps_per_m,-6,0.8946952416837334
+BTCUSDT,real depth events,amihud_bps_per_m,-5,0.8334071336378592
+BTCUSDT,real depth events,amihud_bps_per_m,-4,0.8260610898222498
+BTCUSDT,real depth events,amihud_bps_per_m,-3,0.6178608622577093
+BTCUSDT,real depth events,amihud_bps_per_m,-2,0.7297188539220083
+BTCUSDT,real depth events,amihud_bps_per_m,-1,0.6798112549180972
+BTCUSDT,real depth events,amihud_bps_per_m,0,0.5251312289146404
+BTCUSDT,real depth events,amihud_bps_per_m,1,0.4872899206175497
+BTCUSDT,real depth events,amihud_bps_per_m,2,0.6029000750334821
+BTCUSDT,real depth events,amihud_bps_per_m,3,0.5302883211991287
+BTCUSDT,real depth events,amihud_bps_per_m,4,0.623622573845227
+BTCUSDT,real depth events,amihud_bps_per_m,5,0.5759530199540213
+BTCUSDT,real depth events,amihud_bps_per_m,6,0.6764747715383912
+BTCUSDT,real depth events,amihud_bps_per_m,7,0.6267690302486241
+BTCUSDT,real depth events,amihud_bps_per_m,8,0.8447249281667872
+BTCUSDT,real depth events,amihud_bps_per_m,9,0.7428353749147004
+BTCUSDT,real depth events,amihud_bps_per_m,10,0.6931402645049237
+BTCUSDT,real depth events,amihud_bps_per_m,11,0.7542532535318742
+BTCUSDT,real depth events,amihud_bps_per_m,12,0.7154546020490367
+BTCUSDT,real depth events,amihud_bps_per_m,13,0.861715898448271
+BTCUSDT,real depth events,amihud_bps_per_m,14,0.7348649604897369
+BTCUSDT,real depth events,amihud_bps_per_m,15,0.680162253642743
+BTCUSDT,real depth events,amihud_bps_per_m,16,0.7080465393917929
+BTCUSDT,real depth events,amihud_bps_per_m,17,0.6834467715091017
+BTCUSDT,real depth events,amihud_bps_per_m,18,0.6836162224429151
+BTCUSDT,real depth events,amihud_bps_per_m,19,0.8399335156724937
+BTCUSDT,real depth events,amihud_bps_per_m,20,0.7980085527207437
+BTCUSDT,real depth events,amihud_bps_per_m,21,0.9554587196554725
+BTCUSDT,real depth events,amihud_bps_per_m,22,0.7696677015298574
+BTCUSDT,real depth events,amihud_bps_per_m,23,0.892699937698826
+BTCUSDT,real depth events,amihud_bps_per_m,24,0.7801738594023542
+BTCUSDT,real depth events,amihud_bps_per_m,25,0.9178720504745481
+BTCUSDT,real depth events,amihud_bps_per_m,26,0.8077714768133735
+BTCUSDT,real depth events,amihud_bps_per_m,27,0.891731305450107
+BTCUSDT,real depth events,amihud_bps_per_m,28,0.779009466851244
+BTCUSDT,real depth events,amihud_bps_per_m,29,0.7654717077352519
+BTCUSDT,real depth events,amihud_bps_per_m,30,0.8444224007118285
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-30,0.9756346595229524
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-29,0.9899290073496558
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-28,1.0369638919785356
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-27,1.0243386116915865
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-26,0.9922194131324729
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-25,1.0019512878639159
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-24,0.9963010862461302
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-23,1.0006030335905258
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-22,1.0475523004097695
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-21,1.0197057335578945
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-20,1.0503156361572321
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-19,1.0006362236469055
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-18,0.981330400789043
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-17,0.984015135268794
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-16,0.9846045844942919
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-15,0.9843301255730462
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-14,1.0022422809221894
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-13,1.0011154514888574
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-12,0.9781156638102664
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-11,1.0204871353273304
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-10,1.0058978388567845
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-9,1.0251466937786402
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-8,0.9979650356485019
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-7,1.003998871323804
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-6,1.0050163028944472
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-5,0.9416210403285054
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-4,0.9992047255101655
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-3,1.0064564326502334
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-2,1.0026636855240652
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,-1,1.0327862762115712
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,0,1.011160478212061
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,1,1.037610236391238
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,2,1.0153105843869261
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,3,1.006616017880146
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,4,1.02031426013107
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,5,1.0009096285888748
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,6,1.027309858813107
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,7,1.020215032791889
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,8,1.0105366511389775
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,9,0.9887092956274193
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,10,1.0131684261133476
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,11,1.0253143857889444
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,12,1.0296893919196999
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,13,1.0193858996046292
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,14,1.0304852640529796
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,15,1.015661523938057
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,16,1.0162806183022712
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,17,1.0454079782575034
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,18,1.0531575044880017
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,19,1.0064560207861863
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,20,1.021519740063171
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,21,1.022546252803803
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,22,1.011839257532019
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,23,1.0278476951493167
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,24,1.0046023695315691
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,25,1.0426131364026514
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,26,1.0122575738862414
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,27,0.9963433819487967
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,28,1.0113236374270818
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,29,1.023540597273739
+BTCUSDT,amihud_bps_per_m events,real 2-bps depth,30,1.010573248083053
+BTCUSDT,real depth events,sweep_bps_per_m,-30,1.0598233118448357
+BTCUSDT,real depth events,sweep_bps_per_m,-29,1.1869383553959625
+BTCUSDT,real depth events,sweep_bps_per_m,-28,0.9860090220501291
+BTCUSDT,real depth events,sweep_bps_per_m,-27,1.2171752825300075
+BTCUSDT,real depth events,sweep_bps_per_m,-26,1.0967843194276257
+BTCUSDT,real depth events,sweep_bps_per_m,-25,1.0338301497152398
+BTCUSDT,real depth events,sweep_bps_per_m,-24,1.0843627701251983
+BTCUSDT,real depth events,sweep_bps_per_m,-23,1.089345627540182
+BTCUSDT,real depth events,sweep_bps_per_m,-22,1.027157378087514
+BTCUSDT,real depth events,sweep_bps_per_m,-21,1.0595042848973095
+BTCUSDT,real depth events,sweep_bps_per_m,-20,1.1428742074922322
+BTCUSDT,real depth events,sweep_bps_per_m,-19,0.9362954513367143
+BTCUSDT,real depth events,sweep_bps_per_m,-18,1.0681499861824548
+BTCUSDT,real depth events,sweep_bps_per_m,-17,0.9817372153672649
+BTCUSDT,real depth events,sweep_bps_per_m,-16,1.081197238355195
+BTCUSDT,real depth events,sweep_bps_per_m,-15,1.1717551024258341
+BTCUSDT,real depth events,sweep_bps_per_m,-14,1.1281033817302084
+BTCUSDT,real depth events,sweep_bps_per_m,-13,1.0769900574474596
+BTCUSDT,real depth events,sweep_bps_per_m,-12,1.1108250269978903
+BTCUSDT,real depth events,sweep_bps_per_m,-11,1.1032874326870326
+BTCUSDT,real depth events,sweep_bps_per_m,-10,1.0597847934094196
+BTCUSDT,real depth events,sweep_bps_per_m,-9,1.1779619242109176
+BTCUSDT,real depth events,sweep_bps_per_m,-8,1.170699029800498
+BTCUSDT,real depth events,sweep_bps_per_m,-7,1.0697954691942422
+BTCUSDT,real depth events,sweep_bps_per_m,-6,0.9825191152413016
+BTCUSDT,real depth events,sweep_bps_per_m,-5,1.068242111906836
+BTCUSDT,real depth events,sweep_bps_per_m,-4,1.0720206982334766
+BTCUSDT,real depth events,sweep_bps_per_m,-3,1.0272586574501816
+BTCUSDT,real depth events,sweep_bps_per_m,-2,1.1018866447419158
+BTCUSDT,real depth events,sweep_bps_per_m,-1,0.8912871003671584
+BTCUSDT,real depth events,sweep_bps_per_m,0,0.9178488309415376
+BTCUSDT,real depth events,sweep_bps_per_m,1,1.1147300958398876
+BTCUSDT,real depth events,sweep_bps_per_m,2,1.269434194158543
+BTCUSDT,real depth events,sweep_bps_per_m,3,1.230771599813854
+BTCUSDT,real depth events,sweep_bps_per_m,4,1.2721496409073931
+BTCUSDT,real depth events,sweep_bps_per_m,5,1.223887246537549
+BTCUSDT,real depth events,sweep_bps_per_m,6,1.2022382332617427
+BTCUSDT,real depth events,sweep_bps_per_m,7,1.2885875099755295
+BTCUSDT,real depth events,sweep_bps_per_m,8,1.3036634895576378
+BTCUSDT,real depth events,sweep_bps_per_m,9,1.1930016400823407
+BTCUSDT,real depth events,sweep_bps_per_m,10,1.2768498072457968
+BTCUSDT,real depth events,sweep_bps_per_m,11,1.2742400984554534
+BTCUSDT,real depth events,sweep_bps_per_m,12,1.2219170473501586
+BTCUSDT,real depth events,sweep_bps_per_m,13,1.201273089012627
+BTCUSDT,real depth events,sweep_bps_per_m,14,1.181934265827818
+BTCUSDT,real depth events,sweep_bps_per_m,15,1.1680884183226161
+BTCUSDT,real depth events,sweep_bps_per_m,16,1.2519040267616133
+BTCUSDT,real depth events,sweep_bps_per_m,17,1.189602346398134
+BTCUSDT,real depth events,sweep_bps_per_m,18,1.1848113802800873
+BTCUSDT,real depth events,sweep_bps_per_m,19,1.223195523122541
+BTCUSDT,real depth events,sweep_bps_per_m,20,1.2072533365407112
+BTCUSDT,real depth events,sweep_bps_per_m,21,1.2155416916868798
+BTCUSDT,real depth events,sweep_bps_per_m,22,1.1841000618161532
+BTCUSDT,real depth events,sweep_bps_per_m,23,1.2613174777242326
+BTCUSDT,real depth events,sweep_bps_per_m,24,1.1894649338666594
+BTCUSDT,real depth events,sweep_bps_per_m,25,1.184205142739351
+BTCUSDT,real depth events,sweep_bps_per_m,26,1.1832130783282273
+BTCUSDT,real depth events,sweep_bps_per_m,27,1.1783002227640775
+BTCUSDT,real depth events,sweep_bps_per_m,28,1.1163678116598228
+BTCUSDT,real depth events,sweep_bps_per_m,29,1.1287906951086724
+BTCUSDT,real depth events,sweep_bps_per_m,30,1.2211051919201221
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-30,0.9493949286906368
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-29,0.9604550065306616
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-28,0.9486786692042382
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-27,0.9474678402924015
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-26,0.9368888497686838
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-25,0.9557848627435117
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-24,0.9430063897763574
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-23,0.9551901159444138
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-22,0.9330033446812562
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-21,0.9427893460250157
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-20,0.9626798332435598
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-19,0.9262850317486334
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-18,0.9467763345646867
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-17,0.9364722559335014
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-16,0.9314304025962761
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-15,0.9333546471125395
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-14,0.9292431044861331
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-13,0.940376574200443
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-12,0.9435280181342868
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-11,0.9728903336814487
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-10,0.9534793197591698
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-9,0.9349806322150667
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-8,0.9394003118176197
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-7,0.9430208680381857
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-6,0.9333461504303102
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-5,0.9545782700385288
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-4,0.9489696906161837
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-3,0.9590442417913936
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-2,0.9359011492783215
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,-1,0.928856468717938
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,0,0.9442691897104869
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,1,0.9662702066464874
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,2,0.9571129444491498
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,3,0.973024278607107
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,4,0.9596160213583924
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,5,0.9647838476639142
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,6,0.9315279724617664
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,7,0.9507095682545743
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,8,0.947299791829791
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,9,0.9445430191345592
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,10,0.9332526787755777
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,11,0.9532489912418072
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,12,0.9506035851179715
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,13,0.9590068459053869
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,14,0.9558432619938226
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,15,0.9548450883378421
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,16,0.9542066649083789
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,17,0.966168789646985
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,18,0.9618272951477753
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,19,0.9754635646266727
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,20,0.9688911660102515
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,21,0.9711986453775363
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,22,0.9507000429346006
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,23,0.9648048099991346
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,24,0.9483984624849464
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,25,0.9807404492038161
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,26,0.9572440750284905
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,27,0.9681315981419216
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,28,0.9619157299034041
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,29,0.9554518810707598
+BTCUSDT,sweep_bps_per_m events,real 2-bps depth,30,0.9386548450078648
+ETHUSDT,real depth events,amihud_bps_per_m,-30,1.0131889447229971
+ETHUSDT,real depth events,amihud_bps_per_m,-29,0.9877191102490283
+ETHUSDT,real depth events,amihud_bps_per_m,-28,0.9880756577685563
+ETHUSDT,real depth events,amihud_bps_per_m,-27,0.9672410415963039
+ETHUSDT,real depth events,amihud_bps_per_m,-26,0.9451940587558538
+ETHUSDT,real depth events,amihud_bps_per_m,-25,0.773580989087838
+ETHUSDT,real depth events,amihud_bps_per_m,-24,0.9680511487640061
+ETHUSDT,real depth events,amihud_bps_per_m,-23,1.0932233033030712
+ETHUSDT,real depth events,amihud_bps_per_m,-22,0.9338423008682741
+ETHUSDT,real depth events,amihud_bps_per_m,-21,1.037344491020411
+ETHUSDT,real depth events,amihud_bps_per_m,-20,0.9769119952922154
+ETHUSDT,real depth events,amihud_bps_per_m,-19,1.0094981263921652
+ETHUSDT,real depth events,amihud_bps_per_m,-18,1.0092674215409816
+ETHUSDT,real depth events,amihud_bps_per_m,-17,0.9562329579270101
+ETHUSDT,real depth events,amihud_bps_per_m,-16,0.744876389400358
+ETHUSDT,real depth events,amihud_bps_per_m,-15,0.8191871288274886
+ETHUSDT,real depth events,amihud_bps_per_m,-14,0.814326975193947
+ETHUSDT,real depth events,amihud_bps_per_m,-13,0.8959959082055626
+ETHUSDT,real depth events,amihud_bps_per_m,-12,0.8892656541876676
+ETHUSDT,real depth events,amihud_bps_per_m,-11,0.9223306280488635
+ETHUSDT,real depth events,amihud_bps_per_m,-10,0.8866354264943064
+ETHUSDT,real depth events,amihud_bps_per_m,-9,0.8124092967260452
+ETHUSDT,real depth events,amihud_bps_per_m,-8,0.8115632798563672
+ETHUSDT,real depth events,amihud_bps_per_m,-7,1.0043858008351
+ETHUSDT,real depth events,amihud_bps_per_m,-6,0.8175476779727862
+ETHUSDT,real depth events,amihud_bps_per_m,-5,0.8874357513344764
+ETHUSDT,real depth events,amihud_bps_per_m,-4,0.7131648957776182
+ETHUSDT,real depth events,amihud_bps_per_m,-3,0.6886501076304196
+ETHUSDT,real depth events,amihud_bps_per_m,-2,0.7763917657992909
+ETHUSDT,real depth events,amihud_bps_per_m,-1,0.5805877515571736
+ETHUSDT,real depth events,amihud_bps_per_m,0,0.5048094163389814
+ETHUSDT,real depth events,amihud_bps_per_m,1,0.4132296989453201
+ETHUSDT,real depth events,amihud_bps_per_m,2,0.5779695753181487
+ETHUSDT,real depth events,amihud_bps_per_m,3,0.518560316501364
+ETHUSDT,real depth events,amihud_bps_per_m,4,0.6438060864320692
+ETHUSDT,real depth events,amihud_bps_per_m,5,0.6182043591809379
+ETHUSDT,real depth events,amihud_bps_per_m,6,0.5917684698239977
+ETHUSDT,real depth events,amihud_bps_per_m,7,0.6303729451062806
+ETHUSDT,real depth events,amihud_bps_per_m,8,0.7174204803660134
+ETHUSDT,real depth events,amihud_bps_per_m,9,0.6181070835028346
+ETHUSDT,real depth events,amihud_bps_per_m,10,0.6726543248515872
+ETHUSDT,real depth events,amihud_bps_per_m,11,0.6266135563493963
+ETHUSDT,real depth events,amihud_bps_per_m,12,0.6727852775635166
+ETHUSDT,real depth events,amihud_bps_per_m,13,0.6703054964116077
+ETHUSDT,real depth events,amihud_bps_per_m,14,0.7421921792593547
+ETHUSDT,real depth events,amihud_bps_per_m,15,0.7714818008593409
+ETHUSDT,real depth events,amihud_bps_per_m,16,0.7522186860138813
+ETHUSDT,real depth events,amihud_bps_per_m,17,0.8332869391813396
+ETHUSDT,real depth events,amihud_bps_per_m,18,0.600864655289516
+ETHUSDT,real depth events,amihud_bps_per_m,19,0.783384821458963
+ETHUSDT,real depth events,amihud_bps_per_m,20,0.8020773079826203
+ETHUSDT,real depth events,amihud_bps_per_m,21,0.7501180848123479
+ETHUSDT,real depth events,amihud_bps_per_m,22,0.7107965210861551
+ETHUSDT,real depth events,amihud_bps_per_m,23,0.6653022941541807
+ETHUSDT,real depth events,amihud_bps_per_m,24,0.7521501145045448
+ETHUSDT,real depth events,amihud_bps_per_m,25,0.6932744099769506
+ETHUSDT,real depth events,amihud_bps_per_m,26,0.6618127696296076
+ETHUSDT,real depth events,amihud_bps_per_m,27,0.7140479139264988
+ETHUSDT,real depth events,amihud_bps_per_m,28,0.7883922217975232
+ETHUSDT,real depth events,amihud_bps_per_m,29,0.8005479332167492
+ETHUSDT,real depth events,amihud_bps_per_m,30,0.7357856999893644
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-30,0.9495525705359542
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-29,1.0223454213104706
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-28,1.0119422988628446
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-27,1.0083056453101609
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-26,1.0306777440182517
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-25,0.9952032755460383
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-24,1.0147391917626705
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-23,1.0358452845065558
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-22,1.023285520430752
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-21,1.044751672989084
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-20,0.988466527134943
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-19,1.0079834151889435
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-18,0.991468489078182
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-17,0.9826062242523854
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-16,1.019514177133896
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-15,1.0078854801276502
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-14,1.0430102264098682
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-13,1.0640490090545942
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-12,1.062968181338289
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-11,1.020616817264789
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-10,1.0294810496227769
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-9,1.0372265760329618
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-8,1.0535837518044815
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-7,1.0198517406447623
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-6,1.0229353328355872
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-5,1.0666365176810626
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-4,1.0998416952273804
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-3,1.0575008367191694
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-2,1.0635109170474393
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,-1,1.048460718641261
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,0,1.1163919011280619
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,1,1.1284418595146932
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,2,1.0508878456279165
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,3,1.025421679662511
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,4,1.0180431774355194
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,5,1.0166900315731284
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,6,1.0577811484642936
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,7,1.042576418016984
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,8,1.037033251916003
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,9,1.0297773880508008
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,10,1.0290845867120493
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,11,1.0679211161760458
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,12,1.0179397251317763
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,13,1.0372635779024515
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,14,1.0322556103058966
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,15,1.030474096619207
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,16,1.0258213772991336
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,17,1.0772997809460865
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,18,1.0560315316036946
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,19,1.0684249763704203
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,20,1.035634524401834
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,21,1.031042914684639
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,22,1.0284149256647483
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,23,1.0224922685892908
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,24,1.0308115279577967
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,25,0.9938779839516039
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,26,1.0073500061720555
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,27,1.04032119487681
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,28,1.0411192171873844
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,29,1.0336306642309514
+ETHUSDT,amihud_bps_per_m events,real 2-bps depth,30,1.0703268978560943
+ETHUSDT,real depth events,sweep_bps_per_m,-30,1.0666645143168176
+ETHUSDT,real depth events,sweep_bps_per_m,-29,1.0735800869012042
+ETHUSDT,real depth events,sweep_bps_per_m,-28,1.0542204654604357
+ETHUSDT,real depth events,sweep_bps_per_m,-27,1.0356386048446165
+ETHUSDT,real depth events,sweep_bps_per_m,-26,1.0473727902962384
+ETHUSDT,real depth events,sweep_bps_per_m,-25,0.9940694443688596
+ETHUSDT,real depth events,sweep_bps_per_m,-24,0.9837382671711621
+ETHUSDT,real depth events,sweep_bps_per_m,-23,1.0090813455864835
+ETHUSDT,real depth events,sweep_bps_per_m,-22,1.0614701553651147
+ETHUSDT,real depth events,sweep_bps_per_m,-21,1.0813412646263258
+ETHUSDT,real depth events,sweep_bps_per_m,-20,1.0293902006453188
+ETHUSDT,real depth events,sweep_bps_per_m,-19,1.0535097541926686
+ETHUSDT,real depth events,sweep_bps_per_m,-18,1.0242225578585593
+ETHUSDT,real depth events,sweep_bps_per_m,-17,1.0895870418369762
+ETHUSDT,real depth events,sweep_bps_per_m,-16,1.0248558120702622
+ETHUSDT,real depth events,sweep_bps_per_m,-15,1.0383028591068442
+ETHUSDT,real depth events,sweep_bps_per_m,-14,1.1036684900648535
+ETHUSDT,real depth events,sweep_bps_per_m,-13,1.1642756787489088
+ETHUSDT,real depth events,sweep_bps_per_m,-12,1.0975368910885157
+ETHUSDT,real depth events,sweep_bps_per_m,-11,1.1624147277359809
+ETHUSDT,real depth events,sweep_bps_per_m,-10,1.0725854217236894
+ETHUSDT,real depth events,sweep_bps_per_m,-9,1.144719448354952
+ETHUSDT,real depth events,sweep_bps_per_m,-8,1.070934349960075
+ETHUSDT,real depth events,sweep_bps_per_m,-7,1.1034292844684432
+ETHUSDT,real depth events,sweep_bps_per_m,-6,1.0945350854924434
+ETHUSDT,real depth events,sweep_bps_per_m,-5,1.0265166092190445
+ETHUSDT,real depth events,sweep_bps_per_m,-4,1.0229330523322935
+ETHUSDT,real depth events,sweep_bps_per_m,-3,0.9832255347718724
+ETHUSDT,real depth events,sweep_bps_per_m,-2,1.0142925504135594
+ETHUSDT,real depth events,sweep_bps_per_m,-1,0.9166584074886865
+ETHUSDT,real depth events,sweep_bps_per_m,0,1.0203447030681008
+ETHUSDT,real depth events,sweep_bps_per_m,1,1.1736378231311013
+ETHUSDT,real depth events,sweep_bps_per_m,2,1.201111077869768
+ETHUSDT,real depth events,sweep_bps_per_m,3,1.211882948130179
+ETHUSDT,real depth events,sweep_bps_per_m,4,1.1785985535368404
+ETHUSDT,real depth events,sweep_bps_per_m,5,1.2116534375111176
+ETHUSDT,real depth events,sweep_bps_per_m,6,1.1569340210210657
+ETHUSDT,real depth events,sweep_bps_per_m,7,1.2228813241217475
+ETHUSDT,real depth events,sweep_bps_per_m,8,1.230107446715507
+ETHUSDT,real depth events,sweep_bps_per_m,9,1.2212757582862315
+ETHUSDT,real depth events,sweep_bps_per_m,10,1.2030373089831283
+ETHUSDT,real depth events,sweep_bps_per_m,11,1.1446770681955425
+ETHUSDT,real depth events,sweep_bps_per_m,12,1.1195866932073608
+ETHUSDT,real depth events,sweep_bps_per_m,13,1.124263789382498
+ETHUSDT,real depth events,sweep_bps_per_m,14,1.1775402606532266
+ETHUSDT,real depth events,sweep_bps_per_m,15,1.0558508447992407
+ETHUSDT,real depth events,sweep_bps_per_m,16,1.0893969647073072
+ETHUSDT,real depth events,sweep_bps_per_m,17,1.0218094166286091
+ETHUSDT,real depth events,sweep_bps_per_m,18,1.1235134123733617
+ETHUSDT,real depth events,sweep_bps_per_m,19,1.0923247860697685
+ETHUSDT,real depth events,sweep_bps_per_m,20,1.0950791770858745
+ETHUSDT,real depth events,sweep_bps_per_m,21,1.0896389895468803
+ETHUSDT,real depth events,sweep_bps_per_m,22,1.034450879211108
+ETHUSDT,real depth events,sweep_bps_per_m,23,1.1009789001620744
+ETHUSDT,real depth events,sweep_bps_per_m,24,1.0936632577031693
+ETHUSDT,real depth events,sweep_bps_per_m,25,1.1225070944592455
+ETHUSDT,real depth events,sweep_bps_per_m,26,1.097871135514831
+ETHUSDT,real depth events,sweep_bps_per_m,27,1.1109241516039177
+ETHUSDT,real depth events,sweep_bps_per_m,28,1.148676025745989
+ETHUSDT,real depth events,sweep_bps_per_m,29,1.0247903730315335
+ETHUSDT,real depth events,sweep_bps_per_m,30,1.0772281166607933
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-30,0.9666006670725651
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-29,0.9606582297775698
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-28,0.9536839333328169
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-27,0.9671161669536814
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-26,0.945047709353844
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-25,0.9619523689600434
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-24,0.9591904318735139
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-23,0.9495262665566037
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-22,0.9099890659478016
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-21,0.9019781064119071
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-20,0.9403359774085885
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-19,0.966993340240627
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-18,0.9263440003123935
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-17,0.918397075692208
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-16,0.9009444319118916
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-15,0.9473464031144524
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-14,0.9285561020618636
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-13,0.9295723923571918
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-12,0.9035780390416173
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-11,0.9489061162556021
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-10,0.9382445179595874
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-9,0.9206719403314114
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-8,0.9471081670972546
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-7,0.9440853578526843
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-6,0.9153362926526587
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-5,0.9280269409039162
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-4,0.9442679222633962
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-3,0.9296473349291092
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-2,0.870186608017643
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,-1,0.8860959818285247
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,0,0.9401282517848809
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,1,0.9460075394625934
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,2,0.9739998282213617
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,3,0.9715981497422403
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,4,0.9519260959402748
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,5,0.9383369511078015
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,6,0.9336351250539224
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,7,0.9701610237791461
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,8,0.9161261928047958
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,9,0.9287453979818493
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,10,0.9305489933618931
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,11,0.9168021872420637
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,12,0.9624673951215691
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,13,0.9176201936344176
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,14,0.940239748141461
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,15,0.9398623529710679
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,16,0.9485456667896753
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,17,0.9307990431665207
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,18,0.9397078952914457
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,19,0.9482293061384482
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,20,0.926735415057074
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,21,0.9753117707332731
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,22,0.9635234715604848
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,23,0.9541279976068223
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,24,0.9367040234963494
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,25,0.9061211990865027
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,26,0.9780949018130817
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,27,0.9112778184282737
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,28,0.9171570869986609
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,29,0.9600140951174885
+ETHUSDT,sweep_bps_per_m events,real 2-bps depth,30,0.9188143962248956
+SOLUSDT,real depth events,amihud_bps_per_m,-30,1.1588743071712229
+SOLUSDT,real depth events,amihud_bps_per_m,-29,1.3506265342760617
+SOLUSDT,real depth events,amihud_bps_per_m,-28,1.1628976030964657
+SOLUSDT,real depth events,amihud_bps_per_m,-27,0.8522422444731483
+SOLUSDT,real depth events,amihud_bps_per_m,-26,1.1394022577012626
+SOLUSDT,real depth events,amihud_bps_per_m,-25,0.9227918718829193
+SOLUSDT,real depth events,amihud_bps_per_m,-24,1.3167154469839903
+SOLUSDT,real depth events,amihud_bps_per_m,-23,0.996883404716531
+SOLUSDT,real depth events,amihud_bps_per_m,-22,0.9976924935504262
+SOLUSDT,real depth events,amihud_bps_per_m,-21,0.9220028480934093
+SOLUSDT,real depth events,amihud_bps_per_m,-20,0.9654671682084539
+SOLUSDT,real depth events,amihud_bps_per_m,-19,1.1495088454648195
+SOLUSDT,real depth events,amihud_bps_per_m,-18,0.91877547348953
+SOLUSDT,real depth events,amihud_bps_per_m,-17,0.9725231867344866
+SOLUSDT,real depth events,amihud_bps_per_m,-16,0.9564159996069548
+SOLUSDT,real depth events,amihud_bps_per_m,-15,0.8111068299746116
+SOLUSDT,real depth events,amihud_bps_per_m,-14,1.0368158851264049
+SOLUSDT,real depth events,amihud_bps_per_m,-13,0.9454678277162898
+SOLUSDT,real depth events,amihud_bps_per_m,-12,1.188849496926947
+SOLUSDT,real depth events,amihud_bps_per_m,-11,0.8901729226459221
+SOLUSDT,real depth events,amihud_bps_per_m,-10,0.9153800157589786
+SOLUSDT,real depth events,amihud_bps_per_m,-9,1.1048760442495853
+SOLUSDT,real depth events,amihud_bps_per_m,-8,0.8133358232380672
+SOLUSDT,real depth events,amihud_bps_per_m,-7,0.9299586587419579
+SOLUSDT,real depth events,amihud_bps_per_m,-6,0.7608809188598872
+SOLUSDT,real depth events,amihud_bps_per_m,-5,0.9258840689068352
+SOLUSDT,real depth events,amihud_bps_per_m,-4,0.783214058085889
+SOLUSDT,real depth events,amihud_bps_per_m,-3,0.8959196621089529
+SOLUSDT,real depth events,amihud_bps_per_m,-2,0.8609264362415866
+SOLUSDT,real depth events,amihud_bps_per_m,-1,0.7175814655676591
+SOLUSDT,real depth events,amihud_bps_per_m,0,0.5665057042920807
+SOLUSDT,real depth events,amihud_bps_per_m,1,0.5510013880821265
+SOLUSDT,real depth events,amihud_bps_per_m,2,0.6405569361375258
+SOLUSDT,real depth events,amihud_bps_per_m,3,0.6384316916775621
+SOLUSDT,real depth events,amihud_bps_per_m,4,0.7267557362003274
+SOLUSDT,real depth events,amihud_bps_per_m,5,0.7173862443700791
+SOLUSDT,real depth events,amihud_bps_per_m,6,0.6677971235587993
+SOLUSDT,real depth events,amihud_bps_per_m,7,0.7493301484356709
+SOLUSDT,real depth events,amihud_bps_per_m,8,0.7288151267972448
+SOLUSDT,real depth events,amihud_bps_per_m,9,0.7511315441186583
+SOLUSDT,real depth events,amihud_bps_per_m,10,0.8716911676982799
+SOLUSDT,real depth events,amihud_bps_per_m,11,0.6963202326061411
+SOLUSDT,real depth events,amihud_bps_per_m,12,0.7475099872025744
+SOLUSDT,real depth events,amihud_bps_per_m,13,0.8683917917130473
+SOLUSDT,real depth events,amihud_bps_per_m,14,0.7018370802256644
+SOLUSDT,real depth events,amihud_bps_per_m,15,0.6997440020411578
+SOLUSDT,real depth events,amihud_bps_per_m,16,0.7017140774909515
+SOLUSDT,real depth events,amihud_bps_per_m,17,0.9055854203283853
+SOLUSDT,real depth events,amihud_bps_per_m,18,0.8305378726758805
+SOLUSDT,real depth events,amihud_bps_per_m,19,0.8281694687270116
+SOLUSDT,real depth events,amihud_bps_per_m,20,0.8567964469131533
+SOLUSDT,real depth events,amihud_bps_per_m,21,0.8766312775730905
+SOLUSDT,real depth events,amihud_bps_per_m,22,1.0202133416181658
+SOLUSDT,real depth events,amihud_bps_per_m,23,0.7739695985387567
+SOLUSDT,real depth events,amihud_bps_per_m,24,0.7743947118440047
+SOLUSDT,real depth events,amihud_bps_per_m,25,0.7379678549240931
+SOLUSDT,real depth events,amihud_bps_per_m,26,0.8829266743440336
+SOLUSDT,real depth events,amihud_bps_per_m,27,0.7972165862930465
+SOLUSDT,real depth events,amihud_bps_per_m,28,0.8409534062480375
+SOLUSDT,real depth events,amihud_bps_per_m,29,0.9197409657721674
+SOLUSDT,real depth events,amihud_bps_per_m,30,0.9272648967598636
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-30,1.0306853013060295
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-29,1.0404804909702179
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-28,1.0285691136419999
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-27,1.0274377918494708
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-26,1.0073577625469516
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-25,1.0202381715053075
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-24,1.0364598404223377
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-23,1.0692258532674428
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-22,1.047213239022605
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-21,1.044737484281881
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-20,1.0895888244245713
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-19,1.028062819930335
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-18,1.006739917564074
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-17,1.0379804526782572
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-16,1.0546398212843138
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-15,1.006100602922306
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-14,1.0439662483945074
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-13,1.0131216715474514
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-12,0.9955960605664118
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-11,0.9804675322774619
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-10,1.0413711618600807
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-9,1.0006845838178928
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-8,1.025535974577906
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-7,1.0551945803753857
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-6,0.9731972247341859
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-5,0.9910182076329184
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-4,1.004546579242037
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-3,1.0437765012542202
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-2,1.0043994815429533
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,-1,1.0146823397885116
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,0,1.0312388526206022
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,1,1.0119833832946408
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,2,1.0083928191584768
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,3,1.039144207643603
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,4,1.0511126699529423
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,5,1.047662540320058
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,6,1.0374662405598178
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,7,1.0217164642710905
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,8,1.0601427758700963
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,9,0.9949525225003049
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,10,1.0143027012848338
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,11,1.0196045140596655
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,12,1.0612606184531224
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,13,0.9729829596552071
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,14,1.0089093424655684
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,15,1.0065947545390563
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,16,1.0279149256150408
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,17,1.032501627892601
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,18,1.015330918167074
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,19,1.0261509863144789
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,20,1.0368223185119416
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,21,1.0267553916219359
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,22,1.0355871074328027
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,23,1.0916767121832804
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,24,1.0370693493492151
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,25,1.0061175824326276
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,26,1.0285014461858553
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,27,1.0393418696471848
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,28,1.028985757572055
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,29,1.008623757585641
+SOLUSDT,amihud_bps_per_m events,real 2-bps depth,30,1.0317740913215503
+SOLUSDT,real depth events,sweep_bps_per_m,-30,1.0199720174291977
+SOLUSDT,real depth events,sweep_bps_per_m,-29,1.153238550744166
+SOLUSDT,real depth events,sweep_bps_per_m,-28,1.1065967444540628
+SOLUSDT,real depth events,sweep_bps_per_m,-27,0.9747008729105298
+SOLUSDT,real depth events,sweep_bps_per_m,-26,1.1006627777464018
+SOLUSDT,real depth events,sweep_bps_per_m,-25,1.0683280409205629
+SOLUSDT,real depth events,sweep_bps_per_m,-24,1.1068372327655416
+SOLUSDT,real depth events,sweep_bps_per_m,-23,1.0206348974251989
+SOLUSDT,real depth events,sweep_bps_per_m,-22,1.1826059605593229
+SOLUSDT,real depth events,sweep_bps_per_m,-21,1.108769607783473
+SOLUSDT,real depth events,sweep_bps_per_m,-20,1.0122218899521325
+SOLUSDT,real depth events,sweep_bps_per_m,-19,0.9873290868632603
+SOLUSDT,real depth events,sweep_bps_per_m,-18,1.0577201793906301
+SOLUSDT,real depth events,sweep_bps_per_m,-17,1.0562356942910411
+SOLUSDT,real depth events,sweep_bps_per_m,-16,1.0761846104872248
+SOLUSDT,real depth events,sweep_bps_per_m,-15,1.1007509942004559
+SOLUSDT,real depth events,sweep_bps_per_m,-14,1.1682266670343655
+SOLUSDT,real depth events,sweep_bps_per_m,-13,1.1564981333015303
+SOLUSDT,real depth events,sweep_bps_per_m,-12,1.1020340689214956
+SOLUSDT,real depth events,sweep_bps_per_m,-11,1.095410880390439
+SOLUSDT,real depth events,sweep_bps_per_m,-10,1.1314343044626634
+SOLUSDT,real depth events,sweep_bps_per_m,-9,1.1207742012595059
+SOLUSDT,real depth events,sweep_bps_per_m,-8,1.14932633091221
+SOLUSDT,real depth events,sweep_bps_per_m,-7,1.1176040739787378
+SOLUSDT,real depth events,sweep_bps_per_m,-6,1.175531909311518
+SOLUSDT,real depth events,sweep_bps_per_m,-5,1.2153942284572463
+SOLUSDT,real depth events,sweep_bps_per_m,-4,1.219405363532439
+SOLUSDT,real depth events,sweep_bps_per_m,-3,1.2755896135073708
+SOLUSDT,real depth events,sweep_bps_per_m,-2,1.2259716755739145
+SOLUSDT,real depth events,sweep_bps_per_m,-1,1.1830527997017684
+SOLUSDT,real depth events,sweep_bps_per_m,0,1.5164778428450485
+SOLUSDT,real depth events,sweep_bps_per_m,1,1.805201464372613
+SOLUSDT,real depth events,sweep_bps_per_m,2,1.5825833054107825
+SOLUSDT,real depth events,sweep_bps_per_m,3,1.4901867135583169
+SOLUSDT,real depth events,sweep_bps_per_m,4,1.4263866693939424
+SOLUSDT,real depth events,sweep_bps_per_m,5,1.4310134165723496
+SOLUSDT,real depth events,sweep_bps_per_m,6,1.3584869825918
+SOLUSDT,real depth events,sweep_bps_per_m,7,1.428087503123327
+SOLUSDT,real depth events,sweep_bps_per_m,8,1.3243179117381192
+SOLUSDT,real depth events,sweep_bps_per_m,9,1.2981215363407554
+SOLUSDT,real depth events,sweep_bps_per_m,10,1.2336516916995026
+SOLUSDT,real depth events,sweep_bps_per_m,11,1.2496796073116854
+SOLUSDT,real depth events,sweep_bps_per_m,12,1.2760303389525867
+SOLUSDT,real depth events,sweep_bps_per_m,13,1.2459011720187338
+SOLUSDT,real depth events,sweep_bps_per_m,14,1.280384905961292
+SOLUSDT,real depth events,sweep_bps_per_m,15,1.3018100486594197
+SOLUSDT,real depth events,sweep_bps_per_m,16,1.3462024762461382
+SOLUSDT,real depth events,sweep_bps_per_m,17,1.3081723932927982
+SOLUSDT,real depth events,sweep_bps_per_m,18,1.2718556802856502
+SOLUSDT,real depth events,sweep_bps_per_m,19,1.1992443329103422
+SOLUSDT,real depth events,sweep_bps_per_m,20,1.287210327164185
+SOLUSDT,real depth events,sweep_bps_per_m,21,1.3038695550470072
+SOLUSDT,real depth events,sweep_bps_per_m,22,1.1788405317549606
+SOLUSDT,real depth events,sweep_bps_per_m,23,1.149355203607001
+SOLUSDT,real depth events,sweep_bps_per_m,24,1.2087805049598395
+SOLUSDT,real depth events,sweep_bps_per_m,25,1.194838189736656
+SOLUSDT,real depth events,sweep_bps_per_m,26,1.1790566239162081
+SOLUSDT,real depth events,sweep_bps_per_m,27,1.1964317041976646
+SOLUSDT,real depth events,sweep_bps_per_m,28,1.2168825151855738
+SOLUSDT,real depth events,sweep_bps_per_m,29,1.2735116605841963
+SOLUSDT,real depth events,sweep_bps_per_m,30,1.2101963864508414
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-30,0.9506127881933303
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-29,0.9331198466126264
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-28,0.940329026208816
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-27,0.9371358056270545
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-26,0.938296959577365
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-25,0.9673359020625456
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-24,0.9768139023788261
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-23,0.9649638986041286
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-22,0.9310134506388218
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-21,0.9689638848615912
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-20,0.9679902942742419
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-19,0.9465471938738622
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-18,0.9126733312568848
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-17,0.9723186327935084
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-16,0.912412385041239
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-15,0.9382021599092778
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-14,0.9188953838454416
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-13,0.9540791581260075
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-12,0.9407681211821317
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-11,0.9506639807277347
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-10,0.9076764999760373
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-9,0.9258999391175462
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-8,0.9271670121991462
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-7,0.9200843634687466
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-6,0.9104309681717686
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-5,0.9062275572471307
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-4,0.8751623677937882
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-3,0.8464264628957988
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-2,0.8702163391580345
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,-1,0.8550745428019005
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,0,0.8313842383716229
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,1,0.8781349027182177
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,2,0.8712831833667934
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,3,0.8780391094953703
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,4,0.9060313152245602
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,5,0.8827158429716285
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,6,0.8952967641209015
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,7,0.9481306099050537
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,8,0.9096472481132883
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,9,0.8975975918073121
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,10,0.8948839990202091
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,11,0.904619693070332
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,12,0.9272848592490521
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,13,0.9453717732298654
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,14,0.9031214485067897
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,15,0.9119032063162119
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,16,0.9129425773629282
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,17,0.8896337530561039
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,18,0.9090722255362986
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,19,0.9299773633299221
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,20,0.9120896867135754
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,21,0.9345851141063741
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,22,0.9350049242087268
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,23,0.942495762193854
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,24,0.9405295916061853
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,25,0.9270118602228072
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,26,0.9146044607945257
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,27,0.9439516290356478
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,28,0.9731262293631985
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,29,0.9313515486162773
+SOLUSDT,sweep_bps_per_m events,real 2-bps depth,30,0.9173072345344978

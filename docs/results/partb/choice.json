@@ -1,18 +1,7 @@
 {
-  "proxy": "amihud_bps_per_m",
+  "proxy": "sweep_bps_per_m",
   "rule": "higher pooled F1 at +-5 min, Binance BTC/ETH/SOL, Jul-Dec 2025",
   "pooled_at_5min": [
-    {
-      "proxy": "amihud_bps_per_m",
-      "tol_min": 5,
-      "real_events": 554,
-      "proxy_events": 320,
-      "real_found": 0,
-      "proxy_right": 0,
-      "recall": 0.0,
-      "precision": 0.0,
-      "f1": NaN
-    },
     {
       "proxy": "sweep_bps_per_m",
       "tol_min": 5,
@@ -23,6 +12,17 @@
       "recall": 0.02888086642599278,
       "precision": 0.032586558044806514,
       "f1": 0.03062200956937799
+    },
+    {
+      "proxy": "amihud_bps_per_m",
+      "tol_min": 5,
+      "real_events": 554,
+      "proxy_events": 320,
+      "real_found": 0,
+      "proxy_right": 0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "f1": 0.0
     }
   ]
 }

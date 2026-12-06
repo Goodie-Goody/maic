@@ -4,15 +4,15 @@ Binance BTC/ETH/SOL, Jul-Dec 2025, minutes where both the real target and the st
 Same event rules as the main target (99th percentile, since higher = thinner). Event start times matched
 within +-tol minutes. Decision rule fixed beforehand: higher pooled F1 at +-5 minutes.
 
-## Choice: **amihud_bps_per_m**
+## Choice: **sweep_bps_per_m**
 
 ## Pooled over the three coins
 
 | proxy | tol_min | real_events | proxy_events | real_found | proxy_right | recall | precision | f1 |
 |---|---|---|---|---|---|---|---|---|
-| amihud_bps_per_m | 2 | 554 | 320 | 0 | 0 | 0.000 | 0.000 | nan |
+| amihud_bps_per_m | 2 | 554 | 320 | 0 | 0 | 0.000 | 0.000 | 0.000 |
 | sweep_bps_per_m | 2 | 554 | 491 | 8 | 8 | 0.014 | 0.016 | 0.015 |
-| amihud_bps_per_m | 5 | 554 | 320 | 0 | 0 | 0.000 | 0.000 | nan |
+| amihud_bps_per_m | 5 | 554 | 320 | 0 | 0 | 0.000 | 0.000 | 0.000 |
 | sweep_bps_per_m | 5 | 554 | 491 | 16 | 16 | 0.029 | 0.033 | 0.031 |
 | amihud_bps_per_m | 10 | 554 | 320 | 1 | 1 | 0.002 | 0.003 | 0.002 |
 | sweep_bps_per_m | 10 | 554 | 491 | 23 | 23 | 0.042 | 0.047 | 0.044 |
