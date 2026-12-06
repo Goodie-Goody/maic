@@ -178,3 +178,13 @@ Run once by `pipeline/11_lockbox.sh`; HEAD at opening was 469a411 (same code as 
 holds (XGBoost beats the clock), claim 2 comes out stronger (XGBoost beats the state rule off-schedule,
 +0.014 [+0.003, +0.023]), claim 3 holds (bid-side models beat the state rule), claim 4 holds at 2% and
 5% budgets but not at 1%. Transfer and pooled training agree. Nothing changed after opening.
+
+## Part B design fixed (6 Dec 2026, before any Part B result)
+
+`docs/results/PARTB_DESIGN.md`: two trade-based stand-ins (Amihud ratio, sweep cost), chosen by
+pooled F1 of event matching against the real depth events on Binance Jul–Dec 2025; then a
+quarterly walk-forward 2021–2025 with the frozen recipes on trade + clock + relative-trade inputs,
+and the Terra (7–13 May 2022) and FTX (6–12 Nov 2022) windows. Code: `src/maic/partb.py`,
+`pipeline/12_partb_bars.py`, `pipeline/13_partb_proxy_check.py`. Also: the state-rule baseline now
+follows the target's direction (stress = above the line for "above" targets); no change for the
+depth targets used so far.

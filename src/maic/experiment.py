@@ -219,7 +219,8 @@ def score_baselines(cfg: ExperimentConfig, train: pl.DataFrame, test: pl.DataFra
             out[name] = (ytr, rule_score(train, col, d), rule_score(test, col, d))
         elif name == "depth_vs_threshold":                   # depth / its own stress threshold
             col = "measure" if "measure" in train.columns else cfg.events.measure   # same scale as threshold
-            r = lambda df: -(df[col] / df["threshold"]).cast(pl.Float64)  # noqa: E731
+            sign = -1.0 if cfg.events.direction == "below" else 1.0       # stress = further past the line
+            r = lambda df: sign * (df[col] / df["threshold"]).cast(pl.Float64)  # noqa: E731
             out[name] = (ytr, r(train).fill_null(np.nan).to_numpy(), r(test).fill_null(np.nan).to_numpy())
         elif name == "combined":
             a, b = combined_score(train, test, cfg.baseline_rules)
