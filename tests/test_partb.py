@@ -74,3 +74,12 @@ def test_month_bars_and_features_end_to_end(tmp_path):
     assert gaps == [timedelta(minutes=1)]                       # one regular grid across both months
     assert {"OFI_60s", "RV_300s", "amihud_bps_per_m", "sweep_bps_per_m"} <= set(f.columns)
     assert f["sweep_bps_per_m"].drop_nulls().min() >= 0
+
+
+def test_surge_candidates():
+    from maic.partb import add_surge_candidates
+    b = pl.DataFrame({"n_buy": [3, 0], "n_sell": [1, 0], "quote_volume": [500.0, 0.0], "v_buy": [4.0, 0.0],
+                      "v_sell": [1.0, 0.0], "close": [100.0, 100.0]})
+    c = add_surge_candidates(b)
+    assert c["trades_per_min"].to_list() == [4.0, None] and c["usdt_per_min"].to_list() == [500.0, None]
+    assert c["one_sided_usdt_per_min"].to_list() == [300.0, None]

@@ -28,7 +28,7 @@ import polars as pl  # noqa: E402
 from maic import io  # noqa: E402
 from maic.config import load_config  # noqa: E402
 from maic.labels.events import stress_labels  # noqa: E402
-from maic.partb import PROXIES, match_events  # noqa: E402
+from maic.partb import PROXIES, SURGE_PROXIES, add_surge_candidates, match_events  # noqa: E402
 
 SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT")
 WINDOW = ("2025-07-01", "2026-01-01")
@@ -39,7 +39,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     ap.add_argument("--out", default=str(ROOT / "docs" / "results" / "partb"))
+    ap.add_argument("--round", type=int, default=1, help="1: price-impact stand-ins; 2: trading-surge stand-ins")
     a = ap.parse_args()
+    cands = PROXIES if a.round == 1 else SURGE_PROXIES
+    tag = "" if a.round == 1 else "_r2"
+    min_f1 = None if a.round == 1 else 0.25
     cfg = load_config(a.config)
     root, bs = cfg.data_root, cfg.features.bar_seconds
     lo, hi = (pl.lit(x).str.to_datetime(time_zone="UTC") for x in WINDOW)
@@ -48,12 +52,14 @@ def main():
         asset = f"binance.{sym}"
         pb = pl.concat([io.read_parquet(f) for f in io.list_parquet(io.join(root, "binance_history/features", asset))
                         if "2025-" in f.rsplit("/", 1)[1]]).sort("time")
+        if a.round == 2:
+            pb = add_surge_candidates(pb)
         real_lab = io.read_asset_table(root, cfg.labels_dir, asset).select("time", "known")
         real_ev = io.read_parquet(io.join(root, cfg.events_dir, f"{asset}.parquet")).filter(~pl.col("start_censored"))
         depth = io.read_asset_table(root, cfg.features_dir, asset).select("time", "book_depth_2bps_min")
         real_known = set(real_lab.filter(pl.col("known"))["time"].dt.cast_time_unit("us").to_list())
         rs = real_ev.filter(pl.col("start").is_between(lo, hi, closed="left"))["start"].dt.cast_time_unit("us")
-        for proxy in PROXIES:
+        for proxy in cands:
             ecfg = replace(cfg.events, measure=proxy, direction="above", quantile=1 - cfg.events.quantile)
             lab, ev = stress_labels(pb.select("time", proxy), ecfg, bs, asset=asset)
             ev = ev.filter(~pl.col("start_censored") & pl.col("start").is_between(lo, hi, closed="left"))
@@ -84,11 +90,15 @@ def main():
     ).sort("tol_min", "proxy")
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    d.write_csv(out / "proxy_check.csv")
+    d.write_csv(out / f"proxy_check{tag}.csv")
     at5 = pooled.filter(pl.col("tol_min") == 5).with_columns(pl.col("f1").fill_nan(0.0)).sort("f1", descending=True)
-    choice = {"proxy": at5["proxy"][0], "rule": "higher pooled F1 at +-5 min, Binance BTC/ETH/SOL, Jul-Dec 2025",
+    best = at5["proxy"][0]
+    passes = min_f1 is None or float(at5["f1"][0]) >= min_f1
+    choice = {"proxy": best if passes else None, "best_candidate": best, "best_f1": float(at5["f1"][0]),
+              "rule": "higher pooled F1 at +-5 min, Binance BTC/ETH/SOL, Jul-Dec 2025"
+              + ("" if min_f1 is None else f"; round 2 (exploratory) also needs F1 >= {min_f1}"),
               "pooled_at_5min": at5.to_dicts()}
-    (out / "choice.json").write_text(json.dumps(choice, indent=2, default=str))
+    (out / f"choice{tag}.json").write_text(json.dumps(choice, indent=2, default=str))
 
     def table(df):
         return ["| " + " | ".join(df.columns) + " |", "|" + "---|" * len(df.columns)] + \
@@ -97,11 +107,13 @@ def main():
              "Binance BTC/ETH/SOL, Jul-Dec 2025, minutes where both the real target and the stand-in can be judged.",
              "Same event rules as the main target (99th percentile, since higher = thinner). Event start times matched",
              "within +-tol minutes. Decision rule fixed beforehand: higher pooled F1 at +-5 minutes.", "",
-             f"## Choice: **{choice['proxy']}**", "", "## Pooled over the three coins", ""] + table(pooled) + \
+             (f"Round 2 (EXPLORATORY: candidates chosen after round 1); minimum F1 {min_f1}." if min_f1 else ""), "",
+             f"## Choice: **{choice['proxy'] or 'NONE reaches the minimum, Part B stops'}**", "",
+             "## Pooled over the three coins", ""] + table(pooled) + \
         ["", "## Per coin (+-5 minutes)", ""] + table(d.filter(pl.col("tol_min") == 5).drop("tol_min")) + \
         ["", "## Minute-level rank correlation with the real 2-bps depth (negative = moves with thinning)", ""] + \
         table(pl.DataFrame(corr))
-    (out / "proxy_check.md").write_text("\n".join(lines) + "\n")
+    (out / f"proxy_check{tag}.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
 

@@ -207,3 +207,13 @@ few matches peak at ±1 minute. The weak match is real:
 So in these liquid pairs, depth stress is a flow event (books empty while volume surges), and
 neither price-impact measure from trades marks the same minutes. Part B as designed cannot test the
 depth claims; what to do next is a creative-lead decision (not yet taken).
+
+### Part B round 2 protocol (6 Dec 2026, EXPLORATORY, fixed before running it)
+
+Creative-lead decision: try a new stand-in built on what round 1 showed (depth events come with a
+trading surge). Candidates, per minute, higher = more surge: trades per minute, USDT traded, and
+one-sided aggressive USDT |buy − sell| (`add_surge_candidates`). Same event rules (99th percentile of
+the past week, ≥ 2 min, 60-min cooldown) and the same selection rule (best pooled F1 at ±5 min,
+Binance Jul–Dec 2025). **New minimum: F1 ≥ 0.25, otherwise Part B stops and only the round-1 finding is
+reported.** Labelled exploratory in the paper; the 2025 test quarters share months with the selection
+window, the 2022 crash windows do not. Run: `13_partb_proxy_check.py --round 2`.

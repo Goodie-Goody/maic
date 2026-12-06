@@ -24,6 +24,8 @@ import polars as pl
 from maic.features.build import regularize_bars, trades_to_bars
 
 PROXIES = ("amihud_bps_per_m", "sweep_bps_per_m")
+# Round 2 (exploratory, 6 Dec 2026, chosen after round 1 showed depth events come with trading surges):
+SURGE_PROXIES = ("trades_per_min", "usdt_per_min", "one_sided_usdt_per_min")
 
 
 def burst_bars(trades: pl.DataFrame, bar_seconds: int = 60) -> pl.DataFrame:
@@ -66,6 +68,17 @@ def add_proxies(bars: pl.DataFrame) -> pl.DataFrame:
         .otherwise(None).alias("amihud_bps_per_m"),
         pl.when(pl.col("sweep_usdt") > 0).then(pl.col("sweep_bps") / pl.col("sweep_usdt") * 1e6)
         .otherwise(None).alias("sweep_bps_per_m"))
+
+
+def add_surge_candidates(bars: pl.DataFrame) -> pl.DataFrame:
+    """Round 2 stand-ins, per bar, higher = more surge: trade count, USDT traded, and one-sided
+    aggressive USDT |buy - sell| (base qty times the bar close). Null when nothing traded."""
+    n = pl.col("n_buy") + pl.col("n_sell")
+    return bars.with_columns(
+        pl.when(n > 0).then(n.cast(pl.Float64)).otherwise(None).alias("trades_per_min"),
+        pl.when(n > 0).then(pl.col("quote_volume")).otherwise(None).alias("usdt_per_min"),
+        pl.when(n > 0).then((pl.col("v_buy") - pl.col("v_sell")).abs() * pl.col("close"))
+        .otherwise(None).alias("one_sided_usdt_per_min"))
 
 
 def match_events(real: np.ndarray, proxy: np.ndarray, tol_minutes: float = 5) -> dict:
