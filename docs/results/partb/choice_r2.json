@@ -1,0 +1,41 @@
+{
+  "proxy": "trades_per_min",
+  "best_candidate": "trades_per_min",
+  "best_f1": 0.3493044822256569,
+  "rule": "higher pooled F1 at +-5 min, Binance BTC/ETH/SOL, Jul-Dec 2025; round 2 (exploratory) also needs F1 >= 0.25",
+  "pooled_at_5min": [
+    {
+      "proxy": "trades_per_min",
+      "tol_min": 5,
+      "real_events": 554,
+      "proxy_events": 740,
+      "real_found": 226,
+      "proxy_right": 226,
+      "recall": 0.40794223826714804,
+      "precision": 0.3054054054054054,
+      "f1": 0.3493044822256569
+    },
+    {
+      "proxy": "usdt_per_min",
+      "tol_min": 5,
+      "real_events": 554,
+      "proxy_events": 780,
+      "real_found": 215,
+      "proxy_right": 215,
+      "recall": 0.388086642599278,
+      "precision": 0.27564102564102566,
+      "f1": 0.32233883058470764
+    },
+    {
+      "proxy": "one_sided_usdt_per_min",
+      "tol_min": 5,
+      "real_events": 554,
+      "proxy_events": 614,
+      "real_found": 111,
+      "proxy_right": 111,
+      "recall": 0.2003610108303249,
+      "precision": 0.18078175895765472,
+      "f1": 0.19006849315068491
+    }
+  ]
+}
