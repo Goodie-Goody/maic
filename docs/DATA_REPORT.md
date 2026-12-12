@@ -446,7 +446,7 @@ Stored at `{data_root}/binance_history/trades/{SYMBOL}/{YYYY-MM}.parquet`, one m
 - [ ] OKX message ordering in Apr–Sep 2026 (no id links to check against)
 - [x] Checkpoint 3 feature report (see 8b)
 - [x] Ask the provider to confirm: Binance ordering, Bybit mixed feeds, snapshot policy change (Sep 2026) (reply 9 Dec 2026, section 11)
-- [ ] Binance out-of-order months: rebuild in stored order too and compare depth and events with the id-sorted rebuild
+- [ ] Binance out-of-order months: rebuild in stored order too and compare depth and events with the id-sorted rebuild (`pipeline/16_binance_order_check.py`: `scan`, then `compare`)
 - [ ] OKX spot June 2025: mark the provider-confirmed missing book hours (24–25 June) in the quality tables
 - [ ] Public release of derived features or labels: send CryptoHFTData the output fields for review first
 
