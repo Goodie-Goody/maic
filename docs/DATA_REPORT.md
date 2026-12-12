@@ -158,6 +158,16 @@ Commit `4dc6e7d`; a test shuffles messages and fails without the sort.
 *Open:* exact period affected (Oct 2026 files are in order) — to be reported
 per month from the rebuild's gap counts.
 
+*Provider's view (reply received 9 Dec 2026, see section 11):* CryptoHFTData
+advises keeping the stored update order for replay, and says a consecutive id
+chain after a sort does not prove that the original timing or the replay is
+correct. Our reading: applying Binance diffs in update-id order is what
+Binance's own documentation prescribes, so the book *state* sequence is right;
+what the sort cannot establish is the *time* each state is stamped with, which
+can be off by the few seconds the messages were displaced. Open check: rebuild
+the affected Binance months in stored order as well and report how many minutes
+of 2-bp depth and how many stress events differ between the two orders.
+
 ## 6. Bybit 2025–mid 2026: two feeds mixed in one file
 
 Example: `bybit BTCUSDT 2025-07-02 15:00` — 6.15 M rows:
@@ -435,4 +445,19 @@ Stored at `{data_root}/binance_history/trades/{SYMBOL}/{YYYY-MM}.parquet`, one m
 - [ ] Bybit top-of-book feed: last affected month
 - [ ] OKX message ordering in Apr–Sep 2026 (no id links to check against)
 - [x] Checkpoint 3 feature report (see 8b)
-- [ ] Ask the provider to confirm: Binance ordering, Bybit mixed feeds, snapshot policy change (Sep 2026)
+- [x] Ask the provider to confirm: Binance ordering, Bybit mixed feeds, snapshot policy change (Sep 2026) (reply 9 Dec 2026, section 11)
+- [ ] Binance out-of-order months: rebuild in stored order too and compare depth and events with the id-sorted rebuild
+- [ ] OKX spot June 2025: mark the provider-confirmed missing book hours (24–25 June) in the quality tables
+- [ ] Public release of derived features or labels: send CryptoHFTData the output fields for review first
+
+## 11. Provider reply (CryptoHFTData support, received 9 Dec 2026)
+
+Answers to the questions in section 10, recorded as received:
+
+| Our question | Provider's answer | What we do |
+|---|---|---|
+| Binance 2025 messages out of order: sort by update id? | Keep the stored update order for replay; a consecutive id chain after a sort does not prove the original timing or the replay is correct. Cannot confirm the period affected from our example. | Keep the id sort (it follows Binance's documented update order) but add a stored-order rebuild as a robustness check (section 10) and state the disagreement in the paper's data section. |
+| Bybit: smaller snapshots are a separate top-of-book channel? | Cannot identify them as a particular channel from row counts alone. | Our separation stays an inference from the data, not a provider fact; say so wherever it is described. |
+| Snapshot policy | Older files often have only connection or reconnection snapshots; newer files can include an hour-start checkpoint if the book is current. An empty-book replay cannot recover levels that did not change. | Consistent with section 4 (no starting snapshot means no rebuild; carry the book forward from a snapshot). |
+| OKX gaps | Verified missing OKX spot book files in sample hours on 24–25 June (BTC, ETH, SOL vs USDT); matching trades exist for some of those hours. Not all reported intervals or the outage cause verified across the three venues. | Provider-confirmed gap. OKX before April 2026 is already outside the evaluation window, so no result changes. |
+| Publishing | Their terms distinguish independent results from re-aggregated data; publication is not covered if readers can reconstruct the source data. They offered to review representative output fields before confirming a public release. | Paper results are fine. Before publishing any per-minute features or labels built from their data, send the field list for review. |
