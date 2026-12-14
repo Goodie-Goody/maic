@@ -155,8 +155,13 @@ ends). So no messages were lost — only stored out of order.
 rebuild (ids only ever increase; rows within a message keep their order).
 Commit `4dc6e7d`; a test shuffles messages and fails without the sort.
 
-*Open:* exact period affected (Oct 2026 files are in order) — to be reported
-per month from the rebuild's gap counts.
+*Period affected (scan of every Binance hour file, 14 Dec 2026,
+`pipeline/16_binance_order_check.py scan`):* only **June 2025** (13 of 66 hours) and
+**July 2025** (67 of 744 hours). In July about 12% of BTC and ETH messages (9% of SOL) sit
+before a message with a lower update id. Every month from August 2025 to November 2026 is
+in order. No test month is affected: July 2025 is training data in every fold, and June 2025
+is before the study window. The stored-order rebuild of these two months is running
+(`compare`); its result will be added here.
 
 *Provider's view (reply received 9 Dec 2026, see section 11):* CryptoHFTData
 advises keeping the stored update order for replay, and says a consecutive id
