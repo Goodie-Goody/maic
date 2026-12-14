@@ -461,3 +461,29 @@ Answers to the questions in section 10, recorded as received:
 | Snapshot policy | Older files often have only connection or reconnection snapshots; newer files can include an hour-start checkpoint if the book is current. An empty-book replay cannot recover levels that did not change. | Consistent with section 4 (no starting snapshot means no rebuild; carry the book forward from a snapshot). |
 | OKX gaps | Verified missing OKX spot book files in sample hours on 24–25 June (BTC, ETH, SOL vs USDT); matching trades exist for some of those hours. Not all reported intervals or the outage cause verified across the three venues. | Provider-confirmed gap. OKX before April 2026 is already outside the evaluation window, so no result changes. |
 | Publishing | Their terms distinguish independent results from re-aggregated data; publication is not covered if readers can reconstruct the source data. They offered to review representative output fields before confirming a public release. | Paper results are fine. Before publishing any per-minute features or labels built from their data, send the field list for review. |
+
+## 12. Our own capture used in Part B (crypto-lob-stream, GCP collector, checked 14 Dec 2026)
+
+Window 7 Dec 13:00 to 14 Dec 00:00 UTC (155 h), the nine spot series, read from
+`gs://crypto-lob-stream-2026-v2` with `lob-collector-ops/tools/gap_report.py`. Silences are
+measured on the exchange's own clock and split into outages (the stream came back with a
+fresh snapshot, a sequence gap or a reconnect, or stayed silent 5+ min) and quiet stretches
+(the book did not change).
+
+| Venue | Available | Outages (per series) | Longest | Sequence gaps | Delay median / p99 / worst |
+|---|---|---|---|---|---|
+| Binance | 99.991% | 4 (about 50 s in total) | 14 s | 0 | 0.11 / 0.13 / 9.3 s |
+| Bybit | 99.988–99.989% | 9 (63–65 s) | 16 s | 0 | 0.11 / 0.14 / 8.4 s |
+| OKX | 99.974–99.975% | 21–22 (140–145 s) | 18 s | 0 | 0.12 / 0.15 / 10.6 s |
+
+* Every outage hits all three coins of ONE venue at the same second and ends with a fresh
+  snapshot: the venue's websocket dropped and the collector reconnected. No outage hits all
+  venues at once, so none is on the collector's side. OKX drops its connection most often
+  (about three times a day).
+* Quiet stretches: Bybit SOL 49 (147 s in total), OKX SOL 3 (9 s); none on BTC or ETH.
+* **Discrepancy with the Part B design.** The design listed as known incidents two collector
+  restarts (7 Dec ~14:16, 8 Dec ~19:48 UTC) and a collector stall on 8 Dec 14:47–15:07 UTC.
+  On the exchange's clock none of them is an outage: the restarts lost under 3 s, and the
+  stall was late processing (messages arrived late, worst delay about 10 s), not lost data.
+  Those minutes stay in Part B, as the design said; this note records that they turned out
+  not to be gaps.
