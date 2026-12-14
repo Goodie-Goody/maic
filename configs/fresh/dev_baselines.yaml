@@ -1,0 +1,8 @@
+# FRESH DAYS, run A1 (designed 11 Dec 2026, BEFORE any December result; see
+# docs/results/FRESH_DAYS_DESIGN.md). Frozen settings unchanged; only the fold list
+# is replaced by the one December fold.
+extends: ../v2_baselines.yaml
+name: fresh_dev_baselines
+split:
+  folds:
+    - ["2025-07-01", "2026-12-01", "2026-12-01", "2026-12-14"]
