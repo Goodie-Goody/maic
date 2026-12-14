@@ -1,0 +1,41 @@
+subset,group,model,baseline,model_pr_auc,baseline_pr_auc,diff,ci_low,ci_high,share_model_better,verdict
+all,all series,fresh_okx_xgboost_both_rel,depth_vs_threshold,0.202,0.0959,0.1062,0.0277,0.2577,1.0,better
+all,all series,fresh_okx_xgboost_both_rel,clock,0.202,0.0925,0.1096,0.0444,0.2227,1.0,better
+all,all series,fresh_okx_logreg_both_rel,depth_vs_threshold,0.1186,0.0959,0.0228,0.0052,0.0385,0.99,better
+all,all series,fresh_okx_logreg_both_rel,clock,0.1186,0.0925,0.0262,-0.0517,0.0713,0.75,unclear
+all,okx,fresh_okx_xgboost_both_rel,depth_vs_threshold,0.202,0.0959,0.1062,0.0277,0.2577,1.0,better
+all,okx,fresh_okx_xgboost_both_rel,clock,0.202,0.0925,0.1096,0.0444,0.2227,1.0,better
+all,okx,fresh_okx_logreg_both_rel,depth_vs_threshold,0.1186,0.0959,0.0228,0.0052,0.0385,0.99,better
+all,okx,fresh_okx_logreg_both_rel,clock,0.1186,0.0925,0.0262,-0.0517,0.0713,0.75,unclear
+all,okx.BTCUSDT,fresh_okx_xgboost_both_rel,depth_vs_threshold,0.1387,0.0884,0.0503,-0.0112,0.1097,0.939,unclear
+all,okx.BTCUSDT,fresh_okx_xgboost_both_rel,clock,0.1387,0.0484,0.0903,0.0099,0.146,0.99,better
+all,okx.BTCUSDT,fresh_okx_logreg_both_rel,depth_vs_threshold,0.1338,0.0884,0.0454,0.0039,0.0881,0.99,better
+all,okx.BTCUSDT,fresh_okx_logreg_both_rel,clock,0.1338,0.0484,0.0854,-0.0399,0.1565,0.929,unclear
+all,okx.ETHUSDT,fresh_okx_xgboost_both_rel,depth_vs_threshold,0.1735,0.1037,0.0697,-0.0028,0.139,0.95,unclear
+all,okx.ETHUSDT,fresh_okx_xgboost_both_rel,clock,0.1735,0.0836,0.0899,0.0161,0.1381,1.0,better
+all,okx.ETHUSDT,fresh_okx_logreg_both_rel,depth_vs_threshold,0.1125,0.1037,0.0087,-0.0135,0.0438,0.62,unclear
+all,okx.ETHUSDT,fresh_okx_logreg_both_rel,clock,0.1125,0.0836,0.0289,-0.015,0.0751,0.88,unclear
+all,okx.SOLUSDT,fresh_okx_xgboost_both_rel,depth_vs_threshold,0.2866,0.0975,0.1891,0.0205,0.5791,0.97,better
+all,okx.SOLUSDT,fresh_okx_xgboost_both_rel,clock,0.2866,0.2465,0.0401,-0.0785,0.2184,0.82,unclear
+all,okx.SOLUSDT,fresh_okx_logreg_both_rel,depth_vs_threshold,0.1139,0.0975,0.0164,-0.0118,0.03,0.91,unclear
+all,okx.SOLUSDT,fresh_okx_logreg_both_rel,clock,0.1139,0.2465,-0.1326,-0.5207,0.0301,0.07,unclear
+unscheduled,all series,fresh_okx_xgboost_both_rel,depth_vs_threshold,0.1133,0.081,0.0323,-0.0044,0.0521,0.92,unclear
+unscheduled,all series,fresh_okx_xgboost_both_rel,clock,0.1133,0.0374,0.0759,0.0344,0.1056,1.0,better
+unscheduled,all series,fresh_okx_logreg_both_rel,depth_vs_threshold,0.0954,0.081,0.0144,-0.0026,0.0331,0.94,unclear
+unscheduled,all series,fresh_okx_logreg_both_rel,clock,0.0954,0.0374,0.058,0.017,0.0834,1.0,better
+unscheduled,okx,fresh_okx_xgboost_both_rel,depth_vs_threshold,0.1133,0.081,0.0323,-0.0044,0.0521,0.92,unclear
+unscheduled,okx,fresh_okx_xgboost_both_rel,clock,0.1133,0.0374,0.0759,0.0344,0.1056,1.0,better
+unscheduled,okx,fresh_okx_logreg_both_rel,depth_vs_threshold,0.0954,0.081,0.0144,-0.0026,0.0331,0.94,unclear
+unscheduled,okx,fresh_okx_logreg_both_rel,clock,0.0954,0.0374,0.058,0.017,0.0834,1.0,better
+unscheduled,okx.BTCUSDT,fresh_okx_xgboost_both_rel,depth_vs_threshold,0.1449,0.083,0.0619,0.0201,0.0898,0.99,better
+unscheduled,okx.BTCUSDT,fresh_okx_xgboost_both_rel,clock,0.1449,0.0291,0.1157,0.0483,0.1703,1.0,better
+unscheduled,okx.BTCUSDT,fresh_okx_logreg_both_rel,depth_vs_threshold,0.1229,0.083,0.04,0.011,0.1114,0.98,better
+unscheduled,okx.BTCUSDT,fresh_okx_logreg_both_rel,clock,0.1229,0.0291,0.0938,0.0253,0.1675,1.0,better
+unscheduled,okx.ETHUSDT,fresh_okx_xgboost_both_rel,depth_vs_threshold,0.1084,0.0844,0.024,-0.0128,0.0504,0.84,unclear
+unscheduled,okx.ETHUSDT,fresh_okx_xgboost_both_rel,clock,0.1084,0.0455,0.0629,0.0121,0.1033,1.0,better
+unscheduled,okx.ETHUSDT,fresh_okx_logreg_both_rel,depth_vs_threshold,0.0862,0.0844,0.0018,-0.0154,0.0323,0.5,unclear
+unscheduled,okx.ETHUSDT,fresh_okx_logreg_both_rel,clock,0.0862,0.0455,0.0408,0.0087,0.0776,0.99,better
+unscheduled,okx.SOLUSDT,fresh_okx_xgboost_both_rel,depth_vs_threshold,0.0911,0.0788,0.0124,-0.024,0.0631,0.673,unclear
+unscheduled,okx.SOLUSDT,fresh_okx_xgboost_both_rel,clock,0.0911,0.0411,0.05,-0.0224,0.1067,0.847,unclear
+unscheduled,okx.SOLUSDT,fresh_okx_logreg_both_rel,depth_vs_threshold,0.0787,0.0788,-0.0001,-0.0228,0.0124,0.408,unclear
+unscheduled,okx.SOLUSDT,fresh_okx_logreg_both_rel,clock,0.0787,0.0411,0.0376,-0.0125,0.099,0.898,unclear
