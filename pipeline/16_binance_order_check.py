@@ -202,7 +202,9 @@ def compare(args):
             for r in months.iter_rows(named=True)
             if (r["symbol"], r["month"], args.sample_days) not in done]
     print(f"{len(jobs)} series-months to compare ({len(done)} already done)", flush=True)
-    with ProcessPoolExecutor(args.workers) as pool:
+    # spawn, not fork: forked workers inherit polars/GCS thread locks and can hang at 0% CPU
+    import multiprocessing as mp
+    with ProcessPoolExecutor(args.workers, mp_context=mp.get_context("spawn")) as pool:
         futs = {pool.submit(compare_one, j): j for j in jobs}
         for f in as_completed(futs):
             j = futs[f]
