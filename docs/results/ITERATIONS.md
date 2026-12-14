@@ -244,3 +244,13 @@ overflows (17 * 60 wraps to a negative number), so every New York time bin was w
 `clock_1744.md` ("0 starts in 17:40-17:49, busiest bin -1:50") is invalid. Fixed by widening to 32-bit
 before the arithmetic; the claim-6 rule (>= 5x the all-day rate and busiest bin) is unchanged, and the
 script is re-run on the same events, nothing else re-run.
+
+Claim 6 after the fix (commit 0d1048e): 17 of 147 clean starts in 17:40-17:49 New York (16.7x the
+all-day rate), busiest bin 17:40. **Holds.**
+
+### Part B source check (14 Dec 2026; rules in `FRESH_DAYS_DESIGN.md`)
+
+**Code fix after the first run, rule unchanged:** `17b_source_check.py` tested B1's median difference
+with `(x or 9) <= 0.05`, so an exact median difference of 0.0 (the best possible result) counted as a
+failure; every series showed "partly" for that reason alone. Fixed to treat only a missing value as a
+failure; thresholds unchanged, nothing else re-run.

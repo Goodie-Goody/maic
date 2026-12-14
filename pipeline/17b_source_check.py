@@ -121,7 +121,7 @@ def check_series(cfg, args, sid) -> dict:
     rel = ((both[f"{m}_lob"] - both[m]).abs() / both[m].abs().clip(1e-12))
     row["b1_spearman"] = round(spearman(both[m], both[f"{m}_lob"]), 4)
     row["b1_median_rel_diff"] = round(float(rel.median()), 4) if both.height else None
-    row["b1_pass"] = bool(row["b1_spearman"] >= B1_RHO and (row["b1_median_rel_diff"] or 9) <= B1_MED)
+    row["b1_pass"] = bool(row["b1_spearman"] >= B1_RHO and (9 if row["b1_median_rel_diff"] is None else row["b1_median_rel_diff"]) <= B1_MED)
     # B2 (all minutes with trade data in both)
     tc = j.select((pl.col("n_buy") + pl.col("n_sell")).alias("c"),
                   (pl.col("n_buy_lob") + pl.col("n_sell_lob")).alias("l")).drop_nulls()
