@@ -42,7 +42,9 @@ def main():
                           .select(pl.lit(sid).alias("series"), "start"))
     ev = pl.concat(parts) if parts else pl.DataFrame({"series": [], "start": []})
     ny = ev.with_columns(pl.col("start").dt.convert_time_zone("America/New_York").alias("ny"))
-    ny = ny.with_columns(((pl.col("ny").dt.hour() * 60 + pl.col("ny").dt.minute()) // 10).alias("bin"))
+    # dt.hour()/dt.minute() are 8-bit integers: widen before multiplying, or 17 * 60 overflows
+    ny = ny.with_columns(((pl.col("ny").dt.hour().cast(pl.Int32) * 60
+                           + pl.col("ny").dt.minute().cast(pl.Int32)) // 10).alias("bin"))
     counts = ny.group_by("bin").len().sort("bin")
     total = ev.height
     target = (17 * 60 + 40) // 10

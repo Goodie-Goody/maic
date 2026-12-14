@@ -235,3 +235,12 @@ XGBoost beats the clock and the state rule pooled over 2021–2025, all rows and
 Terra and FTX crash weeks the state rule catches the most events and XGBoost the fewest (milder than
 10 Oct 2025). Case-study figure title/legend made configurable (Part B figures said "Binance and Bybit,
 test month"; rerun with `--scope`); numbers unaffected.
+
+### Fresh days run (14 Dec 2026, commit b119e4b; design `FRESH_DAYS_DESIGN.md`, fixed 11 Dec)
+
+Run once with `pipeline/18_fresh_days.sh`; results in `docs/results/fresh_days/`. **Code fix after
+the run, rule unchanged:** `18b_fresh_clock.py` multiplied polars' 8-bit `dt.hour()` by 60, which
+overflows (17 * 60 wraps to a negative number), so every New York time bin was wrong and the first
+`clock_1744.md` ("0 starts in 17:40-17:49, busiest bin -1:50") is invalid. Fixed by widening to 32-bit
+before the arithmetic; the claim-6 rule (>= 5x the all-day rate and busiest bin) is unchanged, and the
+script is re-run on the same events, nothing else re-run.
