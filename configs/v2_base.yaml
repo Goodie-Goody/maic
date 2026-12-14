@@ -19,7 +19,7 @@ assets:                      # series id = venue.symbol (spot, USDT pairs)
 holdout_venues: [okx]
 unlock_holdout: false        # set true ONCE, at the very end (Trello Step 7)
 
-data_root: gs://YOUR_BUCKET/maic_v2
+data_root: gs://maic-v2-data/maic_v2
 features_dir: features
 labels_dir: labels
 results_dir: results
