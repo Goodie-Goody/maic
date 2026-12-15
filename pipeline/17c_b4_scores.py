@@ -74,7 +74,9 @@ def X(d, cols):
 
 def fit_frozen(cfg):
     """The model and warning cut of pipeline/04_train.py for this config (one fold)."""
+    print(f"{cfg.name}: loading training data ...", flush=True)
     raw = apply_lock_box(cfg, load_dataset(cfg, needed_columns(cfg)))
+    print(f"{cfg.name}: {raw.height:,} rows; building inputs and fitting ...", flush=True)
     df = prepare(cfg, raw)
     cols = feature_columns(cfg, df)
     folds = make_folds(cfg.split.folds, cfg.events.horizon_minutes, cfg.split.embargo_minutes)
@@ -160,6 +162,7 @@ def main():
         cfg = load_config(REPO / path)
         model, cut, cols, raw, fold, test_c = fit_frozen(cfg)
         check_reproduced(cfg, test_c)
+        print(f"{cfg.name}: scoring our source ...", flush=True)
         lob = prepare(cfg, lob_frame(cfg, raw, args.lob_root))
         test_l = test_rows(cfg, lob, fold).filter((pl.col("time") > WIN_LO) & (pl.col("time") <= WIN_HI))
         test_l = test_l.with_columns(pl.Series("prob", model.predict_proba(X(test_l, cols))[:, 1]))
