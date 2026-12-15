@@ -1,0 +1,10 @@
+series,minutes,known_both,known_chft_only,known_lob_only,b1_spearman,b1_median_rel_diff,b1_pass,b2_spearman,b2_pass,events_chft,events_lob,chft_matched_share,lob_matched_share,b3_pass,b4,verdict
+binance.BTCUSDT,8640,8640,0,0,0.9991,0.0,true,0.9988,true,1,1,1.0,1.0,true,pending (after Part A),agrees (B1-B3)
+binance.ETHUSDT,8640,8640,0,0,0.9992,0.0,true,0.9992,true,3,3,1.0,1.0,true,pending (after Part A),agrees (B1-B3)
+binance.SOLUSDT,8640,8640,0,0,0.9996,0.0,true,0.9992,true,3,3,1.0,1.0,true,pending (after Part A),agrees (B1-B3)
+bybit.BTCUSDT,8640,8640,0,0,0.9999,0.0,true,0.9992,true,0,0,,,true,pending (after Part A),agrees (B1-B3)
+bybit.ETHUSDT,8640,8640,0,0,0.9999,0.0,true,0.9993,true,0,0,,,true,pending (after Part A),agrees (B1-B3)
+bybit.SOLUSDT,8640,8640,0,0,0.9992,0.0,true,0.9996,true,0,0,,,true,pending (after Part A),agrees (B1-B3)
+okx.BTCUSDT,8640,8640,0,0,0.9994,0.0,true,0.9924,true,0,0,,,true,pending (after Part A),agrees (B1-B3)
+okx.ETHUSDT,8640,8640,0,0,0.9993,0.0,true,0.9855,false,3,3,1.0,1.0,true,pending (after Part A),partly
+okx.SOLUSDT,8640,8640,0,0,0.9996,0.0,true,0.9346,false,1,1,1.0,1.0,true,pending (after Part A),partly

@@ -1,0 +1,197 @@
+{
+ "src": "gs://crypto-lob-stream-2026-v2",
+ "dest": "gs://maic-v2-data/lobstream_raw",
+ "start": "2026-12-07",
+ "end": "2026-12-13",
+ "series": [
+  {
+   "series": "binance.BTCUSDT",
+   "hours": 168,
+   "book_rows": 233097357,
+   "trade_rows": 32479513,
+   "snapshot_msgs": 8,
+   "empty_hours": [
+    "2026-12-07 00:00 (no book)",
+    "2026-12-07 01:00 (no book)",
+    "2026-12-07 02:00 (no book)",
+    "2026-12-07 03:00 (no book)",
+    "2026-12-07 04:00 (no book)",
+    "2026-12-07 05:00 (no book)",
+    "2026-12-07 06:00 (no book)",
+    "2026-12-07 07:00 (no book)",
+    "2026-12-07 08:00 (no book)",
+    "2026-12-07 09:00 (no book)",
+    "2026-12-07 10:00 (no book)",
+    "2026-12-07 11:00 (no book)"
+   ]
+  },
+  {
+   "series": "binance.ETHUSDT",
+   "hours": 168,
+   "book_rows": 148003946,
+   "trade_rows": 11666841,
+   "snapshot_msgs": 8,
+   "empty_hours": [
+    "2026-12-07 00:00 (no book)",
+    "2026-12-07 01:00 (no book)",
+    "2026-12-07 02:00 (no book)",
+    "2026-12-07 03:00 (no book)",
+    "2026-12-07 04:00 (no book)",
+    "2026-12-07 05:00 (no book)",
+    "2026-12-07 06:00 (no book)",
+    "2026-12-07 07:00 (no book)",
+    "2026-12-07 08:00 (no book)",
+    "2026-12-07 09:00 (no book)",
+    "2026-12-07 10:00 (no book)",
+    "2026-12-07 11:00 (no book)"
+   ]
+  },
+  {
+   "series": "binance.SOLUSDT",
+   "hours": 168,
+   "book_rows": 24700456,
+   "trade_rows": 3141300,
+   "snapshot_msgs": 8,
+   "empty_hours": [
+    "2026-12-07 00:00 (no book)",
+    "2026-12-07 01:00 (no book)",
+    "2026-12-07 02:00 (no book)",
+    "2026-12-07 03:00 (no book)",
+    "2026-12-07 04:00 (no book)",
+    "2026-12-07 05:00 (no book)",
+    "2026-12-07 06:00 (no book)",
+    "2026-12-07 07:00 (no book)",
+    "2026-12-07 08:00 (no book)",
+    "2026-12-07 09:00 (no book)",
+    "2026-12-07 10:00 (no book)",
+    "2026-12-07 11:00 (no book)"
+   ]
+  },
+  {
+   "series": "bybit.BTCUSDT",
+   "hours": 168,
+   "book_rows": 129621179,
+   "trade_rows": 6082146,
+   "snapshot_msgs": 13,
+   "empty_hours": [
+    "2026-12-07 00:00 (no book)",
+    "2026-12-07 01:00 (no book)",
+    "2026-12-07 02:00 (no book)",
+    "2026-12-07 03:00 (no book)",
+    "2026-12-07 04:00 (no book)",
+    "2026-12-07 05:00 (no book)",
+    "2026-12-07 06:00 (no book)",
+    "2026-12-07 07:00 (no book)",
+    "2026-12-07 08:00 (no book)",
+    "2026-12-07 09:00 (no book)",
+    "2026-12-07 10:00 (no book)",
+    "2026-12-07 11:00 (no book)"
+   ]
+  },
+  {
+   "series": "bybit.ETHUSDT",
+   "hours": 168,
+   "book_rows": 137524165,
+   "trade_rows": 2081318,
+   "snapshot_msgs": 13,
+   "empty_hours": [
+    "2026-12-07 00:00 (no book)",
+    "2026-12-07 01:00 (no book)",
+    "2026-12-07 02:00 (no book)",
+    "2026-12-07 03:00 (no book)",
+    "2026-12-07 04:00 (no book)",
+    "2026-12-07 05:00 (no book)",
+    "2026-12-07 06:00 (no book)",
+    "2026-12-07 07:00 (no book)",
+    "2026-12-07 08:00 (no book)",
+    "2026-12-07 09:00 (no book)",
+    "2026-12-07 10:00 (no book)",
+    "2026-12-07 11:00 (no book)"
+   ]
+  },
+  {
+   "series": "bybit.SOLUSDT",
+   "hours": 168,
+   "book_rows": 22205940,
+   "trade_rows": 745999,
+   "snapshot_msgs": 13,
+   "empty_hours": [
+    "2026-12-07 00:00 (no book)",
+    "2026-12-07 01:00 (no book)",
+    "2026-12-07 02:00 (no book)",
+    "2026-12-07 03:00 (no book)",
+    "2026-12-07 04:00 (no book)",
+    "2026-12-07 05:00 (no book)",
+    "2026-12-07 06:00 (no book)",
+    "2026-12-07 07:00 (no book)",
+    "2026-12-07 08:00 (no book)",
+    "2026-12-07 09:00 (no book)",
+    "2026-12-07 10:00 (no book)",
+    "2026-12-07 11:00 (no book)"
+   ]
+  },
+  {
+   "series": "okx.BTCUSDT",
+   "hours": 168,
+   "book_rows": 201588238,
+   "trade_rows": 2773874,
+   "snapshot_msgs": 25,
+   "empty_hours": [
+    "2026-12-07 00:00 (no book)",
+    "2026-12-07 01:00 (no book)",
+    "2026-12-07 02:00 (no book)",
+    "2026-12-07 03:00 (no book)",
+    "2026-12-07 04:00 (no book)",
+    "2026-12-07 05:00 (no book)",
+    "2026-12-07 06:00 (no book)",
+    "2026-12-07 07:00 (no book)",
+    "2026-12-07 08:00 (no book)",
+    "2026-12-07 09:00 (no book)",
+    "2026-12-07 10:00 (no book)",
+    "2026-12-07 11:00 (no book)"
+   ]
+  },
+  {
+   "series": "okx.ETHUSDT",
+   "hours": 168,
+   "book_rows": 113824547,
+   "trade_rows": 1206694,
+   "snapshot_msgs": 25,
+   "empty_hours": [
+    "2026-12-07 00:00 (no book)",
+    "2026-12-07 01:00 (no book)",
+    "2026-12-07 02:00 (no book)",
+    "2026-12-07 03:00 (no book)",
+    "2026-12-07 04:00 (no book)",
+    "2026-12-07 05:00 (no book)",
+    "2026-12-07 06:00 (no book)",
+    "2026-12-07 07:00 (no book)",
+    "2026-12-07 08:00 (no book)",
+    "2026-12-07 09:00 (no book)",
+    "2026-12-07 10:00 (no book)",
+    "2026-12-07 11:00 (no book)"
+   ]
+  },
+  {
+   "series": "okx.SOLUSDT",
+   "hours": 168,
+   "book_rows": 26098387,
+   "trade_rows": 524700,
+   "snapshot_msgs": 25,
+   "empty_hours": [
+    "2026-12-07 00:00 (no book)",
+    "2026-12-07 01:00 (no book)",
+    "2026-12-07 02:00 (no book)",
+    "2026-12-07 03:00 (no book)",
+    "2026-12-07 04:00 (no book)",
+    "2026-12-07 05:00 (no book)",
+    "2026-12-07 06:00 (no book)",
+    "2026-12-07 07:00 (no book)",
+    "2026-12-07 08:00 (no book)",
+    "2026-12-07 09:00 (no book)",
+    "2026-12-07 10:00 (no book)",
+    "2026-12-07 11:00 (no book)"
+   ]
+  }
+ ]
+}
