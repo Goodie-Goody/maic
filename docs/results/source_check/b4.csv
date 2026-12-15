@@ -1,0 +1,10 @@
+series,model,minutes,minutes_chft_only,b4_spearman,b4_warning_agreement,warnings_chft,warnings_ours,cut,b4_pass
+binance.BTCUSDT,fresh_dev_xgboost_both_rel,8608,0,0.9995,1.0,0,0,0.776416,true
+binance.ETHUSDT,fresh_dev_xgboost_both_rel,8602,0,0.9998,1.0,21,21,0.776416,true
+binance.SOLUSDT,fresh_dev_xgboost_both_rel,8598,0,0.9996,1.0,64,64,0.776416,true
+bybit.BTCUSDT,fresh_dev_xgboost_both_rel,5132,0,0.9997,1.0,3,3,0.776416,true
+bybit.ETHUSDT,fresh_dev_xgboost_both_rel,2612,0,0.9999,1.0,31,31,0.776416,true
+bybit.SOLUSDT,fresh_dev_xgboost_both_rel,3152,0,0.9999,1.0,94,94,0.776416,true
+okx.BTCUSDT,fresh_okx_xgboost_both_rel,8610,0,0.9826,0.9995,44,44,0.776416,true
+okx.ETHUSDT,fresh_okx_xgboost_both_rel,8603,0,0.9837,0.9988,43,51,0.776416,true
+okx.SOLUSDT,fresh_okx_xgboost_both_rel,4410,0,0.9541,0.9984,113,116,0.776416,true
