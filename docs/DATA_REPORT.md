@@ -478,7 +478,7 @@ Stored at `{data_root}/binance_history/trades/{SYMBOL}/{YYYY-MM}.parquet`, one m
 - [x] Binance out-of-order months: rebuild in stored order too and compare depth and events with the id-sorted rebuild (section 5: id sort kept)
 - [ ] OKX spot June 2025: mark the provider-confirmed missing book hours (24–25 June) in the quality tables
 - [ ] Public release of derived features or labels: send CryptoHFTData the output fields for review first
-- [ ] December 2026: why only 45–62% of Bybit minutes (54% OKX SOL) have a known label in the CryptoHFTData build (section 12)
+- [x] December 2026: why only 45–62% of Bybit minutes (54% OKX SOL) have a known label (section 12: zero stress line after the 4 Dec flash crash)
 
 ## 11. Provider reply (CryptoHFTData support, received 9 Dec 2026)
 
@@ -540,7 +540,18 @@ for both.
   about half of the window (2,612–5,132 of ~8,600 minutes) because the CryptoHFTData labels mark
   the rest unknown: December known share 0.45–0.62 for Bybit and 0.54 for OKX SOL, against 0.95–1.0
   elsewhere (`docs/results/fresh_days/labels/monthly.csv`). The same rows are used for both
-  sources. Why these December minutes are unknown is not yet established (open item).
+  sources. Cause, checked 15 Dec 2026: every one of those unknown minutes has a stress line of 0
+  (the rule in `stress_labels`: a past-week 1% line of 0 makes "below the line" impossible, so the
+  minute is unknown, not calm). The line is 0 because 2-bp depth fell to 0 in more than 1% of the
+  previous week's minutes. Those zero-depth minutes sit almost entirely on 3–5 Dec, most of all
+  4 Dec 22:00–24:00 UTC, on every venue at once (e.g. Bybit ETH: 58 on 4 Dec, 74 on 5 Dec, 35 in
+  the hour from 23:00). That is the 4 Dec 2026 flash crash: Bitcoin fell to about $41,700 that
+  evening, with about $3.6 billion of leveraged positions liquidated in a day, after a sell-off
+  that began with the rumour that an AI lab had broken RSA-2048 and the 2 Dec post-quantum
+  advisory (no break was shown; Bitcoin does not use RSA). For 8–13 Dec our own capture shows the
+  same zero-depth minutes as CryptoHFTData, minute for minute (Bybit BTC 3/3, ETH 20/20, Binance
+  BTC 4/4), so they are the market, not the provider. The line returns above 0 once the crash
+  week leaves the 7-day window. The rule is the pre-registered one and is applied unchanged.
 
 **Part B verdict (rules fixed 11 Dec 2026):** seven series agree on all four checks; OKX ETH and
 OKX SOL agree on three of four, failing only B2 (trade counts), whose cause is the OKX fill
