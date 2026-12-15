@@ -24,6 +24,7 @@ Writes docs/results/source_check/b4.csv and B4.md.
 from __future__ import annotations
 
 import argparse
+import gc
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -68,8 +69,10 @@ def test_rows(cfg, df, fold):
 
 
 def X(d, cols):
+    """Same values as run_experiment's X (non-finite -> NaN), without a second copy."""
     v = d.select(cols).to_numpy().astype(np.float64)
-    return np.where(np.isfinite(v), v, np.nan)
+    v[~np.isfinite(v)] = np.nan
+    return v
 
 
 def fit_frozen(cfg):
@@ -92,11 +95,17 @@ def fit_frozen(cfg):
     val = train.filter(pl.col("time") > val_start)
     if inner.is_empty() or val.is_empty() or inner[cfg.label_column].sum() == 0:
         inner, val = train, train
+    del train
     yin = inner[cfg.label_column].to_numpy()
     pos = max(yin.sum(), 1)
     model = make_model(cfg.model.name, cfg.model.params, cfg.model.seed, pos_weight=float((len(yin) - pos) / pos))
-    model.fit(X(inner, cols), yin)
+    xin = X(inner, cols)
+    del inner
+    model.fit(xin, yin)
+    del xin
+    gc.collect()
     cut = fit_cut(model.predict_proba(X(val, cols))[:, 1], val[cfg.label_column].to_numpy())
+    del val
     test = test_rows(cfg, df, fold)
     test = test.with_columns(pl.Series("prob", model.predict_proba(X(test, cols))[:, 1]))
     return model, cut, cols, raw, fold, test
@@ -167,6 +176,8 @@ def main():
         test_l = test_rows(cfg, lob, fold).filter((pl.col("time") > WIN_LO) & (pl.col("time") <= WIN_HI))
         test_l = test_l.with_columns(pl.Series("prob", model.predict_proba(X(test_l, cols))[:, 1]))
         rows += compare(cfg, cut, test_c, test_l)
+        del model, raw, lob, test_c, test_l
+        gc.collect()
         print("\n".join(f"  {r['series']}: rho {r['b4_spearman']}, agreement {r['b4_warning_agreement']}, "
                         f"pass {r['b4_pass']}" for r in rows if r["model"] == cfg.name), flush=True)
     b4 = pl.DataFrame(rows)
