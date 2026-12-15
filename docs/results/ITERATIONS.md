@@ -254,3 +254,13 @@ all-day rate), busiest bin 17:40. **Holds.**
 with `(x or 9) <= 0.05`, so an exact median difference of 0.0 (the best possible result) counted as a
 failure; every series showed "partly" for that reason alone. Fixed to treat only a missing value as a
 failure; thresholds unchanged, nothing else re-run.
+
+**B4 set-up, decided 15 Dec 2026 before B4 was run** (B1–B3 already seen; the B4 rule is
+unchanged). The design names the frozen XGBoost model and its cut but not two practical points,
+fixed here: (1) Part A stores no fitted model, so `pipeline/17c_b4_scores.py` refits it along
+the exact path of `04_train.py` and stops unless the refit reproduces Part A's stored test
+scores exactly; (2) the model's relative inputs compare each value with its own past week and
+our capture only starts on 7 Dec, so for our source each series is CryptoHFTData's history up
+to 8 Dec 00:00 UTC followed by our minutes, as a live run would be; labels and stress line are
+CryptoHFTData's for both (as in B3). Binance and Bybit use the development model, OKX the
+transfer model, as in Part A.
