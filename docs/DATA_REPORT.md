@@ -160,8 +160,33 @@ Commit `4dc6e7d`; a test shuffles messages and fails without the sort.
 **July 2025** (67 of 744 hours). In July about 12% of BTC and ETH messages (9% of SOL) sit
 before a message with a lower update id. Every month from August 2025 to November 2026 is
 in order. No test month is affected: July 2025 is training data in every fold, and June 2025
-is before the study window. The stored-order rebuild of these two months is running
-(`compare`); its result will be added here.
+is before the study window.
+
+*Stored-order rebuild (14–15 Dec 2026, `pipeline/16_binance_order_check.py compare`,
+`docs/results/order_check/`):* the two months rebuilt both ways with the frozen pipeline,
+BTC/ETH/SOL (6 series-months; 134,808 minutes known in both).
+
+| | id-sorted (study) | stored order (provider's advice) |
+|---|---|---|
+| Minutes with a usable book (mean over series-months) | 99.26% | 90.06% |
+| Lost-message alarms, July 2025 (BTC / ETH / SOL) | 27 / 30 / 30 | 48,066 / 20,187 / 29,137 |
+| Stress events, July 2025 (BTC / ETH / SOL) | 32 / 24 / 31 (87) | 32 / 15 / 21 (68) |
+
+* Where both books are usable, 2-bp depth is the same in most minutes: median difference 0,
+  more than 1% apart in 2.95% of minutes (0% for BTC in July; about 4% for ETH and SOL).
+* Replaying in stored order makes the rebuild see a lost message every time an update id
+  arrives lower than the one before; each alarm stops the book being trusted until it heals,
+  which is why a tenth of minutes become unusable.
+* 67 of the 68 stored-order events (98.5%) have an id-sorted event starting within 2 minutes:
+  sorting does not create different events. 20 id-sorted events (1 BTC, 9 ETH, 10 SOL) have
+  no stored-order counterpart. Not checked one by one: the run did not save event times, so
+  whether they all fall in minutes where the stored-order book was unusable is likely (the
+  stored-order rebuild cannot see an event where it has no book) but not shown.
+* June 2025 has 66 hours of data, too short for the 7-day stress line, so no events either way.
+
+**Verdict:** the id sort stays. Stored order loses a tenth of the book and finds a subset of
+the same events. At most 20 events in one training month (July 2025) depend on the choice; no
+test month does. The paper's data section states the provider's view and this result.
 
 *Provider's view (reply received 9 Dec 2026, see section 11):* CryptoHFTData
 advises keeping the stored update order for replay, and says a consecutive id
@@ -169,9 +194,8 @@ chain after a sort does not prove that the original timing or the replay is
 correct. Our reading: applying Binance diffs in update-id order is what
 Binance's own documentation prescribes, so the book *state* sequence is right;
 what the sort cannot establish is the *time* each state is stamped with, which
-can be off by the few seconds the messages were displaced. Open check: rebuild
-the affected Binance months in stored order as well and report how many minutes
-of 2-bp depth and how many stress events differ between the two orders.
+can be off by the few seconds the messages were displaced. The stored-order
+rebuild above was run to test this.
 
 ## 6. Bybit 2025–mid 2026: two feeds mixed in one file
 
@@ -446,12 +470,12 @@ Stored at `{data_root}/binance_history/trades/{SYMBOL}/{YYYY-MM}.parquet`, one m
 - [x] Per-month gap / heal / repair counts for all series (`docs/quality/series_months.csv`)
 - [ ] Cause of Binance crossed-book repairs without gaps
 - [ ] Bybit: first date the deep feed chains (between 30 Jun and 1 Jul 2025?)
-- [ ] Binance out-of-order period: first and last affected month
+- [x] Binance out-of-order period: first and last affected month (June and July 2025, section 5)
 - [ ] Bybit top-of-book feed: last affected month
 - [ ] OKX message ordering in Apr–Sep 2026 (no id links to check against)
 - [x] Checkpoint 3 feature report (see 8b)
 - [x] Ask the provider to confirm: Binance ordering, Bybit mixed feeds, snapshot policy change (Sep 2026) (reply 9 Dec 2026, section 11)
-- [ ] Binance out-of-order months: rebuild in stored order too and compare depth and events with the id-sorted rebuild (`pipeline/16_binance_order_check.py`: `scan`, then `compare`)
+- [x] Binance out-of-order months: rebuild in stored order too and compare depth and events with the id-sorted rebuild (section 5: id sort kept)
 - [ ] OKX spot June 2025: mark the provider-confirmed missing book hours (24–25 June) in the quality tables
 - [ ] Public release of derived features or labels: send CryptoHFTData the output fields for review first
 
@@ -492,3 +516,20 @@ fresh snapshot, a sequence gap or a reconnect, or stayed silent 5+ min) and quie
   stall was late processing (messages arrived late, worst delay about 10 s), not lost data.
   Those minutes stay in Part B, as the design said; this note records that they turned out
   not to be gaps.
+
+*Part B result, 8–13 Dec 2026 (`pipeline/17b_source_check.py`, `docs/results/source_check/`;
+rules fixed in `FRESH_DAYS_DESIGN.md`):* the nine series rebuilt from our capture with the
+frozen pipeline and compared with the CryptoHFTData build, using CryptoHFTData's stress line
+for both.
+
+* Both sources know the same 8,640 minutes per series (0 known in only one).
+* B1 depth: rank correlation 0.999 or more, median difference 0, all nine pass.
+* B2 trade counts: seven pass (0.992–0.9996); **OKX ETH (0.986) and OKX SOL (0.935) fail.**
+  Cause: OKX's `trades` channel, which our collector used, can merge the fills of one taker
+  order at one price into a single message and reports how many in a `count` field that
+  crypto-lob-stream 0.10 did not keep, so we count fewer trades on busy coins. Depth, the
+  book and events are unaffected. crypto-lob-stream 0.11.0 stores it (`fill_count`).
+* B3 events: all 11 events matched within 2 minutes, both ways (Bybit and OKX BTC had none).
+* B4 (warning scores): pending.
+
+Verdict per the design: seven series agree, OKX ETH and SOL agree partly.
