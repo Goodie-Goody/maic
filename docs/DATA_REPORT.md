@@ -478,6 +478,7 @@ Stored at `{data_root}/binance_history/trades/{SYMBOL}/{YYYY-MM}.parquet`, one m
 - [x] Binance out-of-order months: rebuild in stored order too and compare depth and events with the id-sorted rebuild (section 5: id sort kept)
 - [ ] OKX spot June 2025: mark the provider-confirmed missing book hours (24–25 June) in the quality tables
 - [ ] Public release of derived features or labels: send CryptoHFTData the output fields for review first
+- [ ] December 2026: why only 45–62% of Bybit minutes (54% OKX SOL) have a known label in the CryptoHFTData build (section 12)
 
 ## 11. Provider reply (CryptoHFTData support, received 9 Dec 2026)
 
@@ -530,6 +531,17 @@ for both.
   crypto-lob-stream 0.10 did not keep, so we count fewer trades on busy coins. Depth, the
   book and events are unaffected. crypto-lob-stream 0.11.0 stores it (`fill_count`).
 * B3 events: all 11 events matched within 2 minutes, both ways (Bybit and OKX BTC had none).
-* B4 (warning scores): pending.
+* B4 warning scores (`pipeline/17c_b4_scores.py`, `B4.md`): the frozen models were refitted and
+  reproduce Part A's stored test scores exactly (maximum difference 0), then scored on both
+  sources. All nine pass: score rank correlation 0.9995–0.9999 on Binance and Bybit, 0.954–0.984
+  on OKX (the transfer model); warnings at the frozen cut agree on 99.84–100% of minutes. Warning
+  counts are identical except OKX ETH (43 vs 51 minutes) and OKX SOL (113 vs 116).
+* B4 compares the minutes the model is scored on (target known). For Bybit and OKX SOL that is
+  about half of the window (2,612–5,132 of ~8,600 minutes) because the CryptoHFTData labels mark
+  the rest unknown: December known share 0.45–0.62 for Bybit and 0.54 for OKX SOL, against 0.95–1.0
+  elsewhere (`docs/results/fresh_days/labels/monthly.csv`). The same rows are used for both
+  sources. Why these December minutes are unknown is not yet established (open item).
 
-Verdict per the design: seven series agree, OKX ETH and SOL agree partly.
+**Part B verdict (rules fixed 11 Dec 2026):** seven series agree on all four checks; OKX ETH and
+OKX SOL agree on three of four, failing only B2 (trade counts), whose cause is the OKX fill
+merging above. Our free capture reproduces the paper's depth, stress events and model warnings.
