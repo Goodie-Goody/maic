@@ -1,30 +1,48 @@
-# MAIC v2 — Forecasting Liquidity Stress Onset from Public Trade Data
+# MAIC: forecasting liquidity stress in crypto order books
 
-> **Status: rebuild in progress (branch `v2`).**
-> The v1 code that produced the SSRN preprint and the ICAIF 2026 submission is frozen at tag
-> [`v1-icaif`](../../tree/v1-icaif) and kept under `legacy/`. Several v1 headline numbers
-> (lead times, persistence lift, global-vs-local kappa, episode durations) came from bugs that
-> are documented and fixed below; they are being re-checked and should not be cited until then.
-> The v1 README is at [`docs/v1_README.md`](docs/v1_README.md).
+Order-book depth in BTC, ETH and SOL can vanish within a minute. **Can that be predicted 30 minutes ahead, and do
+learned models add anything beyond simple rules?** This repository holds the code, the settings, the result tables
+and the log of every decision behind the paper.
 
-## The question v2 answers
+**In short:** yes, well beyond chance, and a gradient-boosted model is the only method that beats both simple rules.
+But most of its edge is at scheduled times of day, most warnings are still false alarms, and acting on them does not
+make trading cheaper.
 
-> Can public trade flow forecast **order-book liquidity stress** before it starts, compared with
-> the order book itself, and does it carry over to an exchange the model never saw?
+| | |
+|---|---|
+| Paper | Goodness C. Kalu, [SSRN 6761438](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6761438). The August 2026 version there is v1; this code is for the revision |
+| Data | Trades and level-2 books for BTC, ETH and SOL against USDT on Binance, Bybit and OKX spot, 28 June 2025 to 28 November 2026: 1.2 TB, from [CryptoHFTData](https://www.cryptohftdata.com) |
+| Target | "Stress starts in the next 30 minutes": depth within 2 bps of the mid falls below its own past-week 1st percentile for at least 2 minutes |
+| Status | Every setting was frozen on 4 December 2026, then tested on later days |
 
-* **Target:** depth within 10 bps of the mid price collapses (below its past-only 1st percentile
-  for ≥ 2 minutes); the forecast is "a collapse **starts** in the next 30 minutes".
-* **Inputs:** three sets compared head to head: trade-only, book-only, trades + book.
-* **Data:** CryptoHFTData spot trades + L2 books, BTC/ETH/SOL-USDT, June 2025 → now.
-  Binance + Bybit for training and testing; **OKX is held out** (lock box) until the end.
-* **Positioning:** the VPIN early-warning debate (Easley, López de Prado & O'Hara; Andersen &
-  Bondarenko) and Jeon (2026, arXiv:2607.09230).
+## Results
 
-v1 asked a different question: "can a model reproduce an HMM's label at the same moment, from
-the same features the HMM was built on?" That is detection, not early warning (see the ICAIF
-reviews).
+PR-AUC, higher is better; a random guess scores the base rate.
 
-## Run-book (main study)
+| Test | XGBoost | Base rate | What it shows |
+|---|---|---|---|
+| Binance and Bybit, 14 monthly tests | **0.147** | 0.023 | beats the time-of-day rule (0.088) and the depth rule (0.063) |
+| OKX, locked away and opened once | **0.145** | 0.025 | the result carries to an exchange the model never saw ([results](docs/results/lockbox/RESULTS.md)) |
+| Binance and Bybit, 1–13 December 2026, rules written beforehand | **0.232** | 0.031 | five of six claims hold, through the crash of 4 December ([design](docs/results/FRESH_DAYS_DESIGN.md)) |
+
+Also found:
+
+- **Off the scheduled times the advantage shrinks to a tie** with the simple depth rule, except when buyers vanish. Models that read trades are ahead there on every test set.
+- **A daily peak at 17:44 New York time**, weekends included. A fifth of all events start between 17:00 and 18:00, and the peak follows New York through daylight saving ([explanations](docs/results/explain/README.md)).
+- **No trading edge.** Even perfect foresight loses to plain slicing of an order ([simulation](docs/results/money_sim/README.md)).
+- **A free public feed gives the same answer.** Six days recorded with [crypto-lob-stream](https://github.com/Goodie-Goody/crypto_lob_stream_pypi) reproduce the depth, the events and the warnings ([comparison](docs/results/source_check)).
+
+**Limits:** 17 months, three exchanges and three coins; the fresh-days test has only 147 events; and in the crash of
+10 October 2025 the simple rule warned more reliably than the model.
+
+## How the study is kept honest
+
+- **Nothing sees the future.** The threshold uses past data only, and every test month comes after its training data.
+- **Strong, simple opponents.** Every model faces nine baselines on the same rows, with intervals that respect whole days.
+- **Rules before results.** The [OKX test](docs/results/LOCKBOX_DESIGN.md) and the [fresh-days test](docs/results/FRESH_DAYS_DESIGN.md) were written down, with what would count as success, before their results were computed.
+- **Everything is logged**, kept or not: [every model iteration](docs/results/ITERATIONS.md) and [every data problem and its treatment](docs/DATA_REPORT.md).
+
+## Run it
 
 ```bash
 # 0. once: put your free key in .env (git ignores it)
@@ -44,30 +62,25 @@ python pipeline/02_build_features.py --config configs/v2_base.yaml \
 # 3. depth-collapse labels
 python pipeline/03_make_labels.py --config configs/v2_base.yaml --method events
 
-# 4. one experiment per config: {xgboost, logreg} x {trade, book, both}
-python pipeline/04_train.py --config configs/v2_xgboost_both.yaml
+# 4. one experiment per config; these two are the paper's main model and the simple rules it must beat
+python pipeline/04_train.py --config configs/v2_xgboost_both_rel.yaml
+python pipeline/04_train.py --config configs/v2_baselines.yaml
+
+# 5. every model against the baselines -> docs/results/report/
+python pipeline/05_report.py --config configs/v2_base.yaml
 ```
 
 Set `data_root` in `configs/v2_base.yaml` to your bucket first. Experiment configs only list
 what differs from the base (`extends: v2_base.yaml`).
 
-## How it fits together
+Each experiment is one small config file: copy the closest one and change what differs.
 
+## Tests
+
+```bash
+pip install -r requirements.txt
+python -m pytest -q
 ```
-trades ──► features ──► labels ──► walk-forward train ──► evaluate
-          (maic.features) (maic.labels) (maic.experiment)   (maic.evaluate, maic.validation)
-```
-
-| Stage | Command | What it does |
-|---|---|---|
-| 1. Ingest | `python pipeline/01_download.py …` | CryptoHFTData hourly trades + L2 books → raw store (resumable). Legacy Binance downloader for the long-history study stays in `legacy/` |
-| 1b. Quality | `python pipeline/01b_quality_report.py …` | Missing hours, sequence gaps, crossed books, duplicate trades |
-| 2. Features | `python pipeline/02_build_features.py --config CFG --trades-root DIR` | Trades → regular bars → rolling microstructure features |
-| 3. Labels | `python pipeline/03_make_labels.py --config CFG --method events` | Causal stress events + "onset within h" target. `hmm_filter` / `hmm_viterbi` reproduce v1-style labels as baselines |
-| 4. Train + evaluate | `python pipeline/04_train.py --config CFG` | Every fold of one experiment: predictions (with `time`, `asset`), model vs baselines, event metrics |
-
-**One config file = one table in the paper.** To run an experiment that is 75% like another,
-copy its YAML and change the 25%. See `configs/v2_template.yaml` and `configs/v1_rerun.yaml`.
 
 ## Package map
 
@@ -106,15 +119,23 @@ legacy/           frozen v1 scripts
 | VWAP_dev | (close − VWAP) / VWAP |
 | Kyle λ | OLS slope of bar log-return on bar signed volume |
 
-Book features (all `book_*`, per 60 s bar from 1 s photos of the reconstructed L2 book):
-relative spread in bps (mean / max / last), depth in USDT within 5 / 10 / 25 bps of mid
-(mean / min / last), bid–ask imbalance within 10 bps. A photo at time *t* uses only book messages
-before *t*; after a sequence gap the book is marked invalid until the next snapshot.
+Book features (`book_*`, per 60 s bar from one snapshot a second of the rebuilt L2 book): depth in USDT
+within 1, 2 and 5 bps of the mid, spread in bps, and bid-ask depth imbalance. A snapshot at time *t* uses only
+book messages before *t*; after a lost message the book is marked invalid for 10 minutes. Wider bands are
+computed but not used, because Bybit's 50 levels don't reach them.
+
+Models also get the New York time of day and day type, and relative inputs: the log ratio of a quantity to
+its own past-week mean.
 
 Raw `VWAP_*` levels, `mid_last` and `qc_*` quality flags are computed but never used as model inputs.
 Each row's timestamp is the **end** of its bar, so a row only contains trades before its time.
 
-## v1 bugs fixed in v2 (each has a test)
+## v1, and what was wrong with it
+
+The code behind the first preprint and the ICAIF 2026 submission is frozen at tag [`v1-icaif`](../../tree/v1-icaif), with
+its [old README](docs/v1_README.md). v1 asked whether a model can reproduce a label at the same moment, from the
+inputs that label was built on. That is detection, not early warning. Several v1 headline numbers (lead times,
+persistence lift, global-vs-local kappa, episode durations) came from the bugs below. **Please don't cite them.**
 
 | | Bug | Fix | Test |
 |---|---|---|---|
@@ -126,13 +147,12 @@ Each row's timestamp is the **end** of its bar, so a row only contains trades be
 | B6 | Validators aligned by truncating length | Inner join on (asset, time) | `test_evaluation_validation.py` |
 | B7 | Paper vs code definitions; ADF on 11 days; price levels as inputs | One definition per feature; ADF on even sample of full history; VWAP levels excluded | `test_features.py` |
 
-## Run the tests
+## Use the features without this code
 
-```bash
-pip install -r requirements.txt
-python -m pytest -q
-```
+The [crypto-lob-stream](https://github.com/Goodie-Goody/crypto_lob_stream_pypi) package contains this feature pipeline
+unchanged, and [Crypto LOB Features](https://huggingface.co/datasets/Goooddy/crypto-lob-stream-features) publishes
+these features, and more, every day.
 
 ## Licence
 
-Apache 2.0 — see `LICENSE`.
+Apache 2.0, see [`LICENSE`](LICENSE).
