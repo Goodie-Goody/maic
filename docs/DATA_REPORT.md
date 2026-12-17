@@ -556,3 +556,10 @@ for both.
 **Part B verdict (rules fixed 11 Dec 2026):** seven series agree on all four checks; OKX ETH and
 OKX SOL agree on three of four, failing only B2 (trade counts), whose cause is the OKX fill
 merging above. Our free capture reproduces the paper's depth, stress events and model warnings.
+
+## 13. Discrepancy: OKX months (found 17 Dec 2026)
+
+Section 4 plans OKX for April–November 2026. April 2026 does not pass the usable-month rule for any OKX
+series (book valid in 70.3% of seconds; provider outages, section 2), as section 8b already lists (7 of 18
+months usable). OKX therefore contributes **seven** months, May–November 2026, to every result. The lock-box
+summary and the paper said eight; both are corrected. No label, score or verdict changes.

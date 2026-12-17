@@ -2,7 +2,8 @@
 
 Opened once on 5 Dec 2026, 17:21 UTC (`OPENED.md`; HEAD was 469a411, which differs from the design
 commit 4a43648 only by the explanation results, not by code). Design and reading rules:
-`docs/results/LOCKBOX_DESIGN.md`. OKX scored April–November 2026. Full reports: `transfer/report`,
+`docs/results/LOCKBOX_DESIGN.md`. OKX scored May–November 2026 (the design
+says April–November; April had no usable minutes, see the note at the end). Full reports: `transfer/report`,
 `pooled/report`, `transfer_bid_side/report`.
 
 | Development claim | Rule | OKX result (A, transfer unless stated) | Verdict |
@@ -16,3 +17,10 @@ Pooled training (OKX's own past added, run B) gives almost the same numbers as t
 state rule off-schedule +0.016 [+0.005, +0.025]): what was learned on Binance and Bybit carries over
 without OKX data. At the 1–2% budgets XGBoost's warnings come earlier (median lead 21–26 min, all rows)
 than the state rule's (7–9 min).
+
+**Note, 17 Dec 2026 (wording only, no number changes).** This file and the paper said OKX was scored on
+April–November 2026, eight months. It was scored on seven, May–November: April 2026 fails the usable-month
+rule (book valid in 70% of seconds, rule 90%; `docs/quality/usable.csv`), so it has no known minutes and no
+labels (`docs/labels/monthly.csv`), and the first scored fold is May (`transfer/*/summary.csv`). The rule
+removed April automatically when the lock box was opened. `LOCKBOX_DESIGN.md` is the pre-registered text
+and is left as written.
