@@ -13,7 +13,7 @@ make trading cheaper.
 | Paper | Goodness C. Kalu, [SSRN 6761438](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6761438). The August 2026 version there is v1; this code is for the revision |
 | Data | Trades and level-2 books for BTC, ETH and SOL against USDT on Binance, Bybit and OKX spot, 28 June 2025 to 28 November 2026: 1.2 TB, from [CryptoHFTData](https://www.cryptohftdata.com) |
 | Target | "Stress starts in the next 30 minutes": depth within 2 bps of the mid falls below its own past-week 1st percentile for at least 2 minutes |
-| Status | Every setting was frozen on 4 December 2026, then tested on later days |
+| Status | Complete. Every setting was frozen on 4 December 2026, before any December data had been computed |
 
 ## Results
 
@@ -27,9 +27,9 @@ PR-AUC, higher is better; a random guess scores the base rate.
 
 Also found:
 
-- **Off the scheduled times the advantage shrinks to a tie** with the simple depth rule, except when buyers vanish. Models that read trades are ahead there on every test set.
+- **Off the scheduled times most of the advantage goes.** On Binance and Bybit it is a tie with the simple depth rule (+0.004, 95% interval -0.002 to +0.010); on OKX a small edge is left (+0.014, +0.003 to +0.023). When buyers vanish, models that read trades are ahead on every test set.
 - **A daily peak at 17:44 New York time**, weekends included. A fifth of all events start between 17:00 and 18:00, and the peak follows New York through daylight saving ([explanations](docs/results/explain/README.md)).
-- **No trading edge.** Even perfect foresight loses to plain slicing of an order ([simulation](docs/results/money_sim/README.md)).
+- **No trading edge.** Reacting to the warnings did not beat plain slicing of an order, not even with perfect foresight, once the book takes a minute to refill ([first round](docs/results/money_sim/README.md), [second, exploratory round](docs/results/money_sim_r2/README_oracle.md)). With an instant refill, the best reaction would have saved 0.03 bps on orders that met an event.
 - **A free public feed gives the same answer.** Six days recorded with [crypto-lob-stream](https://github.com/Goodie-Goody/crypto_lob_stream_pypi) reproduce the depth, the events and the warnings ([comparison](docs/results/source_check)).
 
 **Limits:** 17 months, three exchanges and three coins; the fresh-days test has only 147 events; and in the crash of
@@ -49,15 +49,15 @@ Also found:
 echo 'CRYPTOHFTDATA_API_KEY=...' >> .env
 
 # 1. download raw hourly files (resumable; re-run the same command after a crash)
-python pipeline/01_download.py --root gs://YOUR_BUCKET/maic_v2 --start 2026-10-01 --end 2026-10-14
+python pipeline/01_download.py --root gs://YOUR_BUCKET/maic_v2 --start 2025-06-28 --end 2026-11-28
 
 # 1b. data-quality report -> reports/quality/summary.json
 python pipeline/01b_quality_report.py --root gs://YOUR_BUCKET/maic_v2 \
-    --start 2026-10-01 --end 2026-10-14 --out reports/quality
+    --start 2025-06-28 --end 2026-11-28 --out reports/quality
 
 # 2. features (trade + book) for every series in the config
 python pipeline/02_build_features.py --config configs/v2_base.yaml \
-    --raw-root gs://YOUR_BUCKET/maic_v2 --start 2026-10-01 --end 2026-10-14
+    --raw-root gs://YOUR_BUCKET/maic_v2 --start 2025-06-28 --end 2026-11-28
 
 # 3. depth-collapse labels
 python pipeline/03_make_labels.py --config configs/v2_base.yaml --method events
@@ -69,6 +69,9 @@ python pipeline/04_train.py --config configs/v2_baselines.yaml
 # 5. every model against the baselines -> docs/results/report/
 python pipeline/05_report.py --config configs/v2_base.yaml
 ```
+
+**This is the whole study: 1.2 TB of raw files.** To try it out, give steps 1 to 3 two weeks instead. Steps 4 and 5
+need every month, because each test month is trained on all the months before it.
 
 Set `data_root` in `configs/v2_base.yaml` to your bucket first. Experiment configs only list
 what differs from the base (`extends: v2_base.yaml`).
@@ -124,8 +127,9 @@ within 1, 2 and 5 bps of the mid, spread in bps, and bid-ask depth imbalance. A 
 book messages before *t*; after a lost message the book is marked invalid for 10 minutes. Wider bands are
 computed but not used, because Bybit's 50 levels don't reach them.
 
-Models also get the New York time of day and day type, and relative inputs: the log ratio of a quantity to
-its own past-week mean.
+Models also get the New York time of day and day type, and relative inputs: the log of a quantity minus the
+average of that log over the past week, the log of depth against its stress line, and the change in log depth over
+5 and 15 minutes.
 
 Raw `VWAP_*` levels, `mid_last` and `qc_*` quality flags are computed but never used as model inputs.
 Each row's timestamp is the **end** of its bar, so a row only contains trades before its time.
