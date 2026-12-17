@@ -10,7 +10,7 @@ make trading cheaper.
 
 | | |
 |---|---|
-| Paper | Goodness C. Kalu, [SSRN 6761438](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6761438). The August 2026 version there is v1; this code is for the revision |
+| Paper | Goodness Kalu, Uchenna Ejike, Joseph Edet, Temitope E. Fagbuyi, Godfrey Kunde and Hannah Igboke, [SSRN 6761438](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6761438). The August 2026 version there is v1; this code is for the revision |
 | Data | Trades and level-2 books for BTC, ETH and SOL against USDT on Binance, Bybit and OKX spot, 28 June 2025 to 28 November 2026: 1.2 TB, from [CryptoHFTData](https://www.cryptohftdata.com) |
 | Target | "Stress starts in the next 30 minutes": depth within 2 bps of the mid falls below its own past-week 1st percentile for at least 2 minutes |
 | Status | Complete. Every setting was frozen on 4 December 2026, before any December data had been computed |
@@ -77,6 +77,10 @@ Set `data_root` in `configs/v2_base.yaml` to your bucket first. Experiment confi
 what differs from the base (`extends: v2_base.yaml`).
 
 Each experiment is one small config file: copy the closest one and change what differs.
+
+## Contributing
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md): issues, branches, reviews, and the rules that keep the study honest.
 
 ## Tests
 
