@@ -264,3 +264,13 @@ our capture only starts on 7 Dec, so for our source each series is CryptoHFTData
 to 8 Dec 00:00 UTC followed by our minutes, as a live run would be; labels and stress line are
 CryptoHFTData's for both (as in B3). Binance and Bybit use the development model, OKX the
 transfer model, as in Part A.
+
+### Wording corrections before the SSRN revision (17 Dec 2026; nothing re-run, no result changes)
+
+Found while checking the paper against the stored results: (1) OKX was scored on seven months, May–November
+2026, not eight (April has no usable minutes; `docs/DATA_REPORT.md` section 13); (2) 21% of events start
+between 17:00 and 18:00 New York, 13% in 17:40–17:49 and 5% at exactly 17:44, so "a fifth cluster at 17:44"
+was too strong; (3) XGBoost does not use library defaults but the settings in `src/maic/models.py` (300 trees,
+depth 6, learning rate 0.05, class-balance weight), the same in every experiment; (4) each model was trained
+with one seed (42), now stated; (5) false alarms and warning precision, already in `docs/results/report/`,
+are now reported in the paper.
