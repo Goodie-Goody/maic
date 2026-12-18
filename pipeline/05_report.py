@@ -77,6 +77,8 @@ def events_block(df, scorer, cuts, ev, ev_long, horizon) -> dict:
         out |= {"n_events": m["n_events"], "event_recall": m["event_recall"],
                 "warning_precision": m["warning_precision"], "false_alarms_per_series_day": m["false_alarms_per_day"],
                 "pct_time_in_warning": m["pct_time_in_warning"], "lead_median_min": m["lead_median_min"]}
+        # share of events caught at least k minutes ahead
+        out |= {k: v for k, v in m.items() if k.startswith("event_recall_at_")}
     if ev_long.height:
         ml = event_metrics(pred, ev_long, horizon, 0.5, G['min_minutes'], G['bar_seconds'])
         out |= {"n_long_events": ml["n_events"], "long_event_recall": ml["event_recall"]}

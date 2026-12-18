@@ -80,11 +80,34 @@ def test_baselines_only_run(tmp_path, features):
     import subprocess
     import sys
     script = Path(__file__).resolve().parents[1] / "pipeline" / "04b_summarise.py"
+    import json
+    mpath = tmp_path / "results" / "base" / "metrics.json"
+    saved = json.loads(mpath.read_text())
+    for r in saved["folds"][0]["scores"].values():
+        for sub in ("all", "unscheduled"):
+            r[f"events_{sub}"] = r.get(f"events_{sub}", {}) | {"event_recall_at_5m": 0.25}
+    mpath.write_text(json.dumps(saved))
     r = subprocess.run([sys.executable, str(script), "--name", "base", "--results", str(tmp_path / "results"),
                         "--n-boot", "5", "--out", str(tmp_path / "sum")], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     pooled = pl.read_csv(tmp_path / "sum" / "pooled.csv")
     assert set(pooled["subset"]) == {"all", "unscheduled"} and pooled.height == 2 * len(names)
+    assert set(pooled["event_recall_at_5m"]) == {0.25}                # minimum-notice recall reaches the summary
+
+
+def test_report_keeps_minimum_notice_recall(monkeypatch):
+    import importlib.util
+    path = Path(__file__).resolve().parents[1] / "pipeline" / "05_report.py"
+    spec = importlib.util.spec_from_file_location("report05", path)
+    rep = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rep)
+    m = dict.fromkeys(["n_events", "event_recall", "warning_precision", "false_alarms_per_day",
+                       "pct_time_in_warning", "lead_median_min"], 1.0) | {"event_recall_at_5m": 0.25}
+    monkeypatch.setattr(rep, "event_metrics", lambda *a: m)
+    monkeypatch.setattr(rep, "G", {"min_minutes": 2, "bar_seconds": 60})
+    df = pl.DataFrame({"time": [T0], "asset": ["a"], "fold": [1], "s": [0.5]})
+    ev = pl.DataFrame({"asset": ["a"]})
+    assert rep.events_block(df, "s", {("s", 1): 0.1}, ev, ev.head(0), 30)["event_recall_at_5m"] == 0.25
 
 
 def test_clock_and_recent_scores_by_hand():
