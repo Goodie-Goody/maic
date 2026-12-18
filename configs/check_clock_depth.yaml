@@ -1,0 +1,3 @@
+extends: v2_logreg_both_rel.yaml
+name: check_clock_depth
+feature_columns: [clock_day_sin, clock_day_cos, clock_fri, clock_sat, clock_sun, relbook_depth_vs_line]

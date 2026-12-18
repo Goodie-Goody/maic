@@ -1,0 +1,3 @@
+extends: dev_xgboost_both_rel.yaml
+name: check_december_no_clock
+feature_groups: [trade, book, relative]
