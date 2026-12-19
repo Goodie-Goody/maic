@@ -275,6 +275,14 @@ depth 6, learning rate 0.05, class-balance weight), the same in every experiment
 with one seed (42), now stated; (5) false alarms and warning precision, already in `docs/results/report/`,
 are now reported in the paper.
 
+### Lead-time bug fixed (18 Dec 2026; nothing re-run, no result changes)
+
+Found and fixed by Uchenna Ejike (#93): `lead_time` could count a warning that had already ended before the
+look-back window began. No result script calls it, so no reported number is affected. The same change rounds a
+fractional persistence rule up to the next bar; our rule is 2 minutes on 1-minute bars, where the answer is the
+same as before. New, for future runs: the share of events caught at least 1, 5, 10, 15, 20 and 25 minutes ahead,
+now also shown in the reports.
+
 ### 19 Dec 2026: paired warning times (#97, #98)
 
 Exploratory development replay at `a65edc8`, following `PAIRED_LEAD_DESIGN.md` before coauthor review. Both score sets matched on 3,218,257 keys, targets and schedule flags. The depth rule lacked 704 scores. Both methods reproduced the published metrics at all three budgets in both subsets. At the original 1% monthly rank, 132 of 2,486 starts had both warnings. Median paired lead was +9 minutes (102 earlier, 14 tied, 16 later), versus marginal medians of 23 and 7.
@@ -301,7 +309,7 @@ The primary warning shares failed the comparability rule. Report earlier notice 
 
 ### 19 Dec 2026: clock ablation after observing the schedule reversal
 
-Exploratory follow-up on the same 280 days. Fit full, clock-only and market-only XGBoost on identical inner training rows (seed 42, XGBoost 3.4.1). Market retains coin ID and drops the five explicit calendar inputs. The full refit differed from the archived scores in every fold (correlations 0.964–0.993). The cause remains unknown. Use the refit for paired ablations.
+Exploratory follow-up on the same 280 days. Fit full, clock-only and market-only XGBoost on identical inner training rows (seed 42, XGBoost 3.4.1). Market retains coin ID and drops the five explicit calendar inputs. The full refit differed from the archived scores in every fold (correlations 0.964–0.993). We compared like-for-like refits here. The version replay below explains the discrepancy.
 
 Rank each model within each retained month on common finite rows, rounding 1% to the nearest minute. Break ties randomly (seed 42 plus 10,000 times fold number). Each model flagged 23,340 of 2,333,925 series-minutes. This matches time retrospectively. It uses future scores. Classify starts after firing.
 
@@ -379,7 +387,7 @@ Confirmed on fold 1: identical inputs and seed produced different scores across 
 
 Confirmed across 14 development folds: XGBoost 3.2.0 reproduced all validation cuts and threshold flags. Of 3,218,257 probabilities, 190,881 differed numerically, four by more than 0.000001. Maximum absolute error was 0.000007551. Both archive files agreed by asset, time and label. Monthly budget flags matched at 1%, 2% and 5% on both subsets. No paired leads changed under monthly ranks or rolling thresholds. All 21 retrospective allocation counts matched at 2,437 false alarms.
 
-Use 3.2.0 for archive replay. The original environment remains unconfirmed. The clock ablation and pre-filter dispatch results above still use 3.4.1 refits.
+The [original machine check](https://github.com/Goodie-Goody/maic/pull/98#issuecomment-7872078864) confirmed XGBoost 3.2.0 and Python 3.11.2. The earlier clock ablation and pre-filter dispatch results above use 3.4.1 refits. Use the 3.2.0 results below for comparison with the archive.
 
 ### 19 Dec 2026: repeat the frozen analyses with XGBoost 3.2.0
 

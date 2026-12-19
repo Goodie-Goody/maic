@@ -85,6 +85,7 @@ def test_baselines_only_run(tmp_path, features):
     assert r.returncode == 0, r.stderr
     pooled = pl.read_csv(tmp_path / "sum" / "pooled.csv")
     assert set(pooled["subset"]) == {"all", "unscheduled"} and pooled.height == 2 * len(names)
+    assert {"event_recall_at_1m", "event_recall_at_5m", "event_recall_at_10m"} <= set(pooled.columns)
 
 
 def test_clock_and_recent_scores_by_hand():
@@ -156,6 +157,9 @@ def test_full_report_runs(tmp_path, features):
     pr = pl.read_csv(tmp_path / "rep" / "paired.csv")
     assert {"v2_xgboost_both", "clock"} <= set(sc["scorer"]) and set(sc["subset"]) == {"all", "unscheduled"}
     assert {"BTCUSDT", "all series"} <= set(sc["group"])
+    at = sc.filter(pl.col("event_recall").is_not_null())
+    assert at.height and (at["event_recall_at_1m"] >= at["event_recall_at_10m"]).all()     # minutes-ahead recall
+    assert (at["event_recall"] >= at["event_recall_at_1m"]).all()
     assert set(pr["baseline"]) == {"clock"} and "verdict" in pr.columns
     assert (tmp_path / "rep" / "report.md").read_text().startswith("# Models vs baselines")
     bu = pl.read_csv(tmp_path / "rep" / "budget.csv")

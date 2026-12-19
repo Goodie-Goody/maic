@@ -1,6 +1,6 @@
 # Reproduce the warning results
 
-Run from the repository root with the project dependencies installed. The replay uses XGBoost 3.2.0 and seed 42. The reference run used Python 3.12, Polars 1.37.0 and NumPy 2.5.4.
+Run from the repository root with the project dependencies installed. The [original training machine](https://github.com/Goodie-Goody/maic/pull/98#issuecomment-7872078864) used Python 3.11.2 and XGBoost 3.2.0. The local replay used Python 3.12, Polars 1.37.0 and NumPy 2.5.4. Both runs used XGBoost 3.2.0 and seed 42.
 
 ```sh
 OMP_NUM_THREADS=8 POLARS_MAX_THREADS=6 python -m pipeline.warning_replay \
