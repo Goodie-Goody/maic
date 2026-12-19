@@ -55,6 +55,11 @@ def main():
     out = Path(args.out) if args.out else ROOT / "docs" / "results" / args.name
     out.mkdir(parents=True, exist_ok=True)
 
+    # recall with at least k minutes of notice; results saved before 18 Dec 2026 do not have it
+    events = [r.get(f"events_{sub}", {}) for f in res["folds"] for r in f.get("scores", {}).values()
+              for sub in ("all", "unscheduled")]
+    ev_keys = EV_KEYS + list(dict.fromkeys(k for e in events for k in e if k.startswith("event_recall_at_")))
+
     rows = []
     for f in res["folds"]:
         if "skipped" in f:
@@ -66,9 +71,9 @@ def main():
                        "rows": m["n"], "base_rate": m["base_rate"], "pr_auc": m["pr_auc"],
                        "roc_auc": m["roc_auc"], "precision": m["precision"], "recall": m["recall"]}
                 ev = r.get(f"events_{sub}", {})
-                row |= {k: ev.get(k) for k in EV_KEYS} | {"n_events": ev.get("n_events")}
+                row |= {k: ev.get(k) for k in ev_keys} | {"n_events": ev.get("n_events")}
                 rows.append(row)
-    summ = pl.DataFrame(rows)
+    summ = pl.DataFrame(rows, infer_schema_length=None)      # a column may start with many empty rows
     summ.write_csv(out / "summary.csv")
 
     scores = pl.concat([pl.read_parquet(p) for p in sorted(rdir.glob("fold_*/scores.parquet"))],
@@ -89,7 +94,7 @@ def main():
                            "pr_auc_ci_high": round(bt["ci_high"], 4),
                            "lift": round(bt["estimate"] / base, 2) if base else None,
                            "roc_auc": round(roc, 4), "coverage": round(dd.height / d.height, 3)}
-                          | {k: _nanmean(fm, k) for k in EV_KEYS})
+                          | {k: _nanmean(fm, k) for k in ev_keys})
             print(f"{sub:12s} {s:28s} PR-AUC {bt['estimate']:.4f} [{bt['ci_low']:.4f}, {bt['ci_high']:.4f}]",
                   flush=True)
     pooled = pl.DataFrame(pooled).sort("subset", "pr_auc", descending=[False, True])

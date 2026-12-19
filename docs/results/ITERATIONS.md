@@ -274,3 +274,11 @@ was too strong; (3) XGBoost does not use library defaults but the settings in `s
 depth 6, learning rate 0.05, class-balance weight), the same in every experiment; (4) each model was trained
 with one seed (42), now stated; (5) false alarms and warning precision, already in `docs/results/report/`,
 are now reported in the paper.
+
+### Lead-time bug fixed (18 Dec 2026; nothing re-run, no result changes)
+
+Found and fixed by Uchenna Ejike (#93): `lead_time` could count a warning that had already ended before the
+look-back window began. No result script calls it, so no reported number is affected. The same change rounds a
+fractional persistence rule up to the next bar; our rule is 2 minutes on 1-minute bars, where the answer is the
+same as before. New, for future runs: the share of events caught at least 1, 5, 10, 15, 20 and 25 minutes ahead,
+now also shown in the reports.
