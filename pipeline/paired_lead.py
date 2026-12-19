@@ -216,9 +216,13 @@ def main():
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     cfg = load_config(str(ROOT/'configs/v2_base.yaml'))
+    replay(cfg, args.results, args.out)
+
+
+def replay(cfg, results, out):
     assets = [a for a in cfg.assets if a.startswith(('binance.', 'bybit.'))]
     folds = make_folds(cfg.split.folds, 30, 60)
-    panel = load_panel(args.results, folds, assets)
+    panel = load_panel(results, folds, assets)
     for path in ('configs/v2_base.yaml', 'docs/labels/clean_events.csv', 'docs/results/report/budget.csv'):
         fingerprint(ROOT/path)
     events = pl.read_csv(ROOT/'docs/labels/clean_events.csv', try_parse_dates=True).filter(pl.col('asset').is_in(assets))
@@ -226,8 +230,8 @@ def main():
         raise ValueError('Duplicate event starts')
     events = events.with_columns(pl.Series('scheduled', scheduled_events(events, cfg.scheduled_windows or DEFAULT_WINDOWS)))
     original = benchmark(panel, events, pl.read_csv(ROOT/'docs/results/report/budget.csv'))
-    args.out.mkdir(parents=True, exist_ok=False)
-    pl.DataFrame(original).write_csv(args.out/'matched_benchmark.csv')
+    out.mkdir(parents=True, exist_ok=False)
+    pl.DataFrame(original).write_csv(out/'matched_benchmark.csv')
     groups = {}
     for key, data in conditional(panel, events, folds, len(assets)):
         groups.setdefault(key, []).append(data)
@@ -236,7 +240,7 @@ def main():
     rows = []
     for (policy, pct), parts in groups.items():
         pair, daily = [pl.concat(frames) for frames in zip(*parts)]
-        daily.write_csv(args.out/f'conditional_{policy}_{pct}_days.csv')
+        daily.write_csv(out/f'conditional_{policy}_{pct}_days.csv')
         totals = daily.drop('day', 'fold').sum().row(0, named=True)
         if not totals['x_n']:
             raise ValueError('No test rows on eligible days')
@@ -253,7 +257,8 @@ def main():
                            ('complete', pl.col('complete')), ('binance', pl.col('asset').str.starts_with('binance.')),
                            ('bybit', pl.col('asset').str.starts_with('bybit.'))]:
             rows.append(dict(policy=policy, budget=pct, subset=name, **counts(pair.filter(expr))))
-    pl.DataFrame(rows, infer_schema_length=None).write_csv(args.out/'conditional.csv')
+    pl.DataFrame(rows, infer_schema_length=None).write_csv(out/'conditional.csv')
+    return panel, events, folds, groups
 
 
 if __name__ == '__main__':
