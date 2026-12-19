@@ -73,7 +73,7 @@ def main():
                 ev = r.get(f"events_{sub}", {})
                 row |= {k: ev.get(k) for k in ev_keys} | {"n_events": ev.get("n_events")}
                 rows.append(row)
-    summ = pl.DataFrame(rows)
+    summ = pl.DataFrame(rows, infer_schema_length=None)      # a column may start with many empty rows
     summ.write_csv(out / "summary.csv")
 
     scores = pl.concat([pl.read_parquet(p) for p in sorted(rdir.glob("fold_*/scores.parquet"))],

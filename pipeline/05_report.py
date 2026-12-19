@@ -37,7 +37,7 @@ from maic import io  # noqa: E402
 from maic.calendar import DEFAULT_WINDOWS, scheduled_events  # noqa: E402
 from maic.config import load_config  # noqa: E402
 from maic.evaluate.compare import ap_with_ci, day_blocks, paired_difference  # noqa: E402
-from maic.evaluate.metrics import event_metrics_fast as event_metrics  # noqa: E402
+from maic.evaluate.metrics import event_metrics  # noqa: E402
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 
 MODELS = [f"v2_{m}_{g}{it}" for it in ("", "_rel") for m in ("logreg", "xgboost")
