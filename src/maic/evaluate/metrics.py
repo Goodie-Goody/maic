@@ -36,13 +36,13 @@ def classification_metrics(y_true, prob, threshold: float = 0.5) -> dict:
 
 def warnings_table(pred: pl.DataFrame, threshold: float, min_minutes: float = 0.0,
                    bar_seconds: int | None = None) -> pl.DataFrame:
-    """One row per warning per asset: start, fire_time (start + min_minutes), duration."""
+    """Fire on the first observed bar satisfying the persistence requirement."""
     bar_seconds = bar_seconds or infer_bar_seconds(pred)
     flagged = pred.select("time", "asset", (pl.col("prob") >= threshold).alias("_w"))
     eps = episodes(flagged, "_w", bar_seconds=bar_seconds)
     need = max(min_minutes * 60, bar_seconds)
     eps = eps.filter(pl.col("duration_s") >= need)
-    fire_delay = timedelta(seconds=max(min_minutes * 60 - bar_seconds, 0))
+    fire_delay = timedelta(seconds=(int(np.ceil(need / bar_seconds)) - 1) * bar_seconds)
     return eps.with_columns((pl.col("start") + fire_delay).alias("fire_time")).sort("asset", "fire_time")
 
 
@@ -55,7 +55,7 @@ def lead_time(pred: pl.DataFrame, asset: str, reference_time, lookback_minutes: 
     w = warnings_table(p, threshold, min_minutes, bar_seconds)
     lo = reference_time - timedelta(minutes=lookback_minutes)
     hit = w.filter((pl.col("fire_time") <= reference_time)
-                   & ((pl.col("fire_time") >= lo) | (pl.col("start") <= lo)))
+                   & (pl.col("start") + pl.duration(seconds=pl.col("duration_s")) > lo))
     if hit.is_empty():
         return None
     first = hit.row(0, named=True)
@@ -66,7 +66,9 @@ def lead_time(pred: pl.DataFrame, asset: str, reference_time, lookback_minutes: 
 def event_metrics(pred: pl.DataFrame, events: pl.DataFrame, horizon_minutes: float,
                   threshold: float, min_minutes: float = 0.0, bar_seconds: int | None = None) -> dict:
     """Event-level metrics (fast implementation; see ``event_metrics_reference``)."""
-    return event_metrics_fast(pred, events, horizon_minutes, threshold, min_minutes, bar_seconds)
+    cutoffs = tuple(k for k in (1, 5, 10, 15, 20, 25) if k <= horizon_minutes)
+    return event_metrics_fast(pred, events, horizon_minutes, threshold, min_minutes, bar_seconds,
+                              lead_cutoffs=cutoffs)
 
 
 def event_metrics_reference(pred: pl.DataFrame, events: pl.DataFrame, horizon_minutes: float,
@@ -109,7 +111,8 @@ def event_metrics_reference(pred: pl.DataFrame, events: pl.DataFrame, horizon_mi
 
 
 def event_metrics_fast(pred: pl.DataFrame, events: pl.DataFrame, horizon_minutes: float,
-                       threshold: float, min_minutes: float = 0.0, bar_seconds: int | None = None) -> dict:
+                       threshold: float, min_minutes: float = 0.0, bar_seconds: int | None = None,
+                       *, lead_cutoffs: tuple[int, ...] = ()) -> dict:
     """Same result as ``event_metrics`` but matches warnings and events with
     sorted arrays (searchsorted) instead of a filter per event / per warning,
     so it runs in seconds on millions of rows and tens of thousands of warnings."""
@@ -138,7 +141,11 @@ def event_metrics_fast(pred: pl.DataFrame, events: pl.DataFrame, horizon_minutes
     # exposure = minutes actually evaluated (gaps and removed scheduled windows do not count)
     days = pred.height * bar_seconds / 86400
     leads_a = np.array(leads)
+    if any(not 0 < k <= horizon_minutes for k in lead_cutoffs):
+        raise ValueError("Minimum lead must be positive and within the horizon")
     return {
+        **{f"event_recall_at_{k}m": float((leads_a >= k).sum()) / ev.height if ev.height else float("nan")
+           for k in lead_cutoffs},
         "n_events": int(ev.height), "events_detected": detected,
         "event_recall": detected / ev.height if ev.height else float("nan"),
         "n_warnings": int(w.height), "true_warnings": true_alerts,
