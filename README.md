@@ -78,6 +78,9 @@ what differs from the base (`extends: v2_base.yaml`).
 
 Each experiment is one small config file: copy the closest one and change what differs.
 
+**To repeat the published numbers, install the exact versions:** `pip install -r requirements-lock.txt` (Python 3.11).
+They matter: XGBoost 3.3.0 to 3.4.1 gave different scores from the 3.2.0 used here (#98).
+
 ## Contributing
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md): issues, branches, reviews, and the rules that keep the study honest.
