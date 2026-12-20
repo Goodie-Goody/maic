@@ -3,7 +3,7 @@ polars>=1.0
 numpy
 scipy
 scikit-learn
-xgboost
+xgboost==3.2.0
 hmmlearn
 statsmodels
 pyyaml
