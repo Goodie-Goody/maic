@@ -282,3 +282,131 @@ look-back window began. No result script calls it, so no reported number is affe
 fractional persistence rule up to the next bar; our rule is 2 minutes on 1-minute bars, where the answer is the
 same as before. New, for future runs: the share of events caught at least 1, 5, 10, 15, 20 and 25 minutes ahead,
 now also shown in the reports.
+
+### 19 Dec 2026: paired warning times (#97, #98)
+
+Exploratory development replay at `a65edc8`, following `PAIRED_LEAD_DESIGN.md` before coauthor review. Both score sets matched on 3,218,257 keys, targets and schedule flags. The depth rule lacked 704 scores. Both methods reproduced the published metrics at all three budgets in both subsets. At the original 1% monthly rank, 132 of 2,486 starts had both warnings. Median paired lead was +9 minutes (102 earlier, 14 tied, 16 later), versus marginal medians of 23 and 7.
+
+The primary rolling 1% replay used seven prior days within each fold. Warm-up removed 98 days. Another 48 failed the 80% paired coverage requirement, leaving 280 days across 12 folds. April and May 2026 contributed none. All 1,722 eligible starts had 31 complete prior minutes for both scores.
+
+| Rolling 1% | XGBoost | Depth | XGBoost minus depth (95% interval) |
+|---|---:|---:|---:|
+| Flagged minutes / 2,334,305 | 25,141 (1.077%) | 33,550 (1.437%) | −0.360 pp |
+| Confirmed fires | 3,294 | 4,672 | −1,378 |
+| False fires per observed series-day | 1.617 | 2.543 | −0.925 [−1.339, −0.543] |
+| Starts warned at any lead | 353 | 382 | −29 |
+| Starts warned ≥10 minutes ahead | 269 | 169 | +5.81 pp [3.33, 8.36] |
+| Inside scheduled windows (568 starts), ≥10 minutes | 224 | 45 | +31.51 pp [27.05, 35.98] |
+| Outside scheduled windows (1,154 starts), ≥10 minutes | 45 | 124 | −6.85 pp [−9.19, −4.68] |
+
+At any lead, both caught 131, XGBoost alone 222, depth alone 251 and neither 1,118. XGBoost fired earlier on 105 shared hits, tied on 17 and fired later on 9. The median paired difference was +9 minutes [5, 10]. At ≥10 minutes the four counts were 44, 225, 125 and 1,328.
+
+Intervals resample UTC days jointly within folds (10,000 draws, seed 42, no undefined primary draws). Three-day circular blocks gave [5.5, 10] minutes and [3.22, 8.54] pp. Blocks index eligible days, bridging one October 2025 gap. Dropping that month gave [5, 10.5] and [3.83, 9.37] pp. Dropping any one contributing month kept overall recall differences positive and off-schedule differences negative. Schedule intervals and month exclusions are additional exploratory checks. We classified starts after firing, unlike the paper's separately ranked off-schedule sample.
+
+At rolling 2% and 5%, paired medians fell to +3 and 0 minutes. Ten-minute recall differences were +0.75 and −3.89 pp. At 1%, monthly ranks on the common days gave +7 minutes and +7.96 pp, but use future scores.
+
+The primary warning shares failed the comparability rule. Report earlier notice among shared hits and the schedule-specific tradeoff. The saved panel excludes missing targets. Operational performance and fixed validation cuts remain open.
+
+### 19 Dec 2026: clock ablation after observing the schedule reversal
+
+Exploratory follow-up on the same 280 days. Fit full, clock-only and market-only XGBoost on identical inner training rows (seed 42, XGBoost 3.4.1). Market retains coin ID and drops the five explicit calendar inputs. The full refit differed from the archived scores in every fold (correlations 0.964–0.993). We compared like-for-like refits here. The version replay below explains the discrepancy.
+
+Rank each model within each retained month on common finite rows, rounding 1% to the nearest minute. Break ties randomly (seed 42 plus 10,000 times fold number). Each model flagged 23,340 of 2,333,925 series-minutes. This matches time retrospectively. It uses future scores. Classify starts after firing.
+
+| Scorer | ≥10 min inside windows / 568 | Outside / 1,154 | False fires per series-day |
+|---|---:|---:|---:|
+| Full refit | 211 | 42 | 1.446 |
+| Calendar-only XGBoost | 210 | 7 | 0.763 |
+| Market-only XGBoost | 63 | 137 | 2.337 |
+| Depth rule | 37 | 91 | 1.616 |
+| Published clock baseline | 195 | 4 | 0.806 |
+| Archived full model | 213 | 51 | 1.473 |
+
+Paired 95% intervals use 10,000 UTC day draws within folds. Inside windows, full minus calendar-only was +0.18 pp [−5.40, 5.65]. This does not establish equivalence. Outside, market minus depth was +3.99 pp [1.56, 6.41], with +0.72 [0.50, 0.95] false fires per series-day overall. Three-day blocks gave [1.66, 6.33] pp. Leaving out each month gave +2.56 to +4.31 pp. Tie seeds 0, 123 and 2026 preserved the direction.
+
+The full refit allocated 9.9% of flags to forecast horizons clear of scheduled windows, versus 76.0% for market-only. Removing clock inputs increased off-schedule detections by 95 but lost 148 inside windows. Under historical seven-day cuts, market caught 161 outside versus 124 for depth, at 1.362% versus 1.437% flagged. Full caught 220 inside versus 205 for calendar-only at 1.064% versus 0.962%. Neither pair met the rolling comparability criterion. No equal-false-alarm or operational advantage established.
+
+### 19 Dec 2026: holding the scores fixed and changing allocation
+
+Exploratory replay on the same 280 days. Split scores by whether the next 30 minutes touch any scheduled window. Use the same tail fraction in each group. Keep persistence across group changes. Classify events separately by onset. Counts below require at least ten minutes of notice.
+
+With strict 1% cuts from the previous seven days, splitting the full refit increased off-schedule detections from 47 to 153 of 1,154 (+9.19 pp, 95% interval 6.74 to 11.65). Scheduled detections fell from 220 to 70 of 568. Flagged time rose from 1.064% to 1.360% and false fires per series-day from 1.55 to 3.08. With split cuts, market-only caught 172 outside, +1.65 pp versus full [−0.62, 3.94].
+
+For a retrospective cost comparison, rank common finite scores within each retained month, globally or separately by horizon group. Admit whole ties in descending order until confirmed false fires first reach 1.5 per 1,440 observed minutes. This uses test labels. All rows below had 2,437 false fires on 2,333,925 minutes (1.504 per series-day). Both clock-only baselines missed the 5% tolerance.
+
+| Model and allocation | Scheduled | Off schedule | Total |
+|---|---:|---:|---:|
+| Full, global | 213 | 44 | 257 |
+| Full, split | 51 | 99 | 150 |
+| Market, global | 36 | 102 | 138 |
+| Market, split | 15 | 99 | 114 |
+| Depth, global | 34 | 81 | 115 |
+| Depth, split | 1 | 95 | 96 |
+| Archived full, global | 216 | 47 | 263 |
+| Archived full, split | 51 | 95 | 146 |
+
+Splitting the full refit added 83 off-schedule hits and lost 28 (+4.77 pp [2.69, 6.77]). Scheduled recall fell 28.52 pp [24.01, 32.97]. The two split XGBoost models shared 52 off-schedule hits and caught 47 each exclusively. Market minus full was 0 pp [−1.74, 1.63], versus +0.17 and +0.78 pp at targets of 1 and 2. Market minus depth under split ranks was +0.35 pp [−2.02, 2.68]. Intervals condition on selected cuts (10,000 paired day draws within folds, seed 42). Three-day blocks gave [2.69, 6.87] for the full model's off-schedule gain. No equivalence claim.
+
+Daily calibration targeting 1.5 using the prior seven days minus the final 90 minutes yielded 1.625 global and 2.118 split for full, 2.227 split for market and 2.319 split for depth. None met the tolerance. Keep the global policy as reference. Allocation explains much of the observed recall gap, but equal counts conceal different hits. The split loses 107 net detections at matched retrospective cost. No prospective matched-cost result.
+
+### 19 Dec 2026: reuse the false-alarm budget from suppressed repeats
+
+Exploratory dispatch replay on the same 280 development days. Start with archived rolling 1% fires. Suppress a repeat within five minutes of a retained original fire on the same series if the new horizon touches a scheduled window. At midnight, credit each previously suppressed fire labelled false more than 90 minutes earlier. Reset credits each fold. Spend one credit per added market-only fire outside those windows, with a five-minute gap after any dispatch on that series. Original fires take priority. Market scores must exceed the previous seven days' off-window 99.85th percentile for two consecutive minutes. Check the calendar at confirmation. Ties across series follow asset order.
+
+| Outcome | Original | Dispatch |
+|---|---:|---:|
+| Scheduled starts warned ≥10 minutes ahead | 224 / 568 | 217 / 568 |
+| Off-schedule starts warned ≥10 minutes ahead | 45 / 1,154 | 56 / 1,154 |
+| All starts warned ≥10 minutes ahead | 269 | 273 |
+| All starts warned at any lead | 353 | 378 |
+| Delivered alerts | 3,294 | 3,101 |
+| False alerts | 2,622 | 2,517 |
+
+The policy kept 217 of 224 original scheduled hits (96.88%, paired 95% interval 94.49–98.96%). It gained 12 off-schedule hits and lost one (+0.95 pp [0.30, 1.66]). Five folds improved and seven tied. Overall ten-minute recall changed by +0.23 pp [−0.32, 0.79]. False alerts fell by 0.065 per observed series-day [0.022, 0.107]. Of 497 suppressed alerts, 370 were false. Of 304 additions, 265 were false. The credit rule bounds false counts by construction given reliable labels.
+
+Joint UTC day resampling within folds (10,000 draws, seed 42) conditions on realised dispatches. Three-day blocks gave 94.50–98.93% retention and +0.36 to +1.57 pp off schedule. The point estimates passed, but neither interval establishes 95% retention. Saved rows depend on future target availability. Validate on a separate stream before target filtering with actual label delivery times before claiming prospective performance.
+### 19 Dec 2026: dispatch before target filtering
+
+Exploratory development check. Both local refits reproduced prior local predictions on every labelled test row. Archived scores omit unlabelled minutes. Score all joined rows before filtering outcomes. Calibrate on finite log depth relative to the line. This still depends on historical month quality screens. Require seven prior days at 80% coverage and full evaluation days. November ends at 00:00 UTC on 29 Nov. The replay includes 279 days, 2,410,560 minutes and 2,341,229 assessed targets. Feedback delays are assumptions because labels have no arrival timestamps.
+
+| Policy | Scheduled ≥10 min / 568 | Outside ≥10 min / 1,154 | False | Unassessed |
+|---|---:|---:|---:|---:|
+| Local full refit | 220 | 44 | 2,256 | 330 |
+| Suppress only | 214 | 44 | 1,963 | 309 |
+| Reuse after 90 min, midnight release | 214 | 51 | 2,128 | 367 |
+| Reuse after 24 h, midnight release | 214 | 53 | 2,122 | 364 |
+| Mean score, rolling 1% | 146 | 112 | 3,871 | 879 |
+
+The frozen policy kept 214/220 scheduled detections (97.27%; paired day interval 95.04–99.12%). Off-window recall rose 0.61 pp [0.09, 1.25]. Total advance detections rose by one (+0.06 pp [−0.39, 0.53]). All seven gains came from five days in three folds. Resampling whole contributing months with replacement (12 folds, 10,000 draws, seed 42) gave [0, 1.29] pp off schedule. Nine of 100 random placements matched or beat 51 detections when holding daily addition counts fixed. This diagnostic uses realised daily totals. The mean ensemble exceeds the cost budget.
+
+Suppression removed 293 confirmed false alerts. Of 249 additions, 165 were false and 58 unassessed. Even counting every addition as false saves at least 44 against baseline if confirmed labels stand. Keep the policy exploratory pending independent data and feedback timestamps. Conservative Bandits (Wu et al., 2016, §2.1) already uses a running budget relative to a baseline. Novelty of this application remains open.
+
+### 19 Dec 2026: XGBoost version replay
+
+Confirmed on fold 1: identical inputs and seed produced different scores across XGBoost 3.2.0 and 3.3.0. Versions 3.1.3 and 3.2.0 matched the archive within 0.000008. Versions 3.3.0, 3.4.0 and 3.4.1 missed by up to 0.549. Changing the 3.4.1 thread count (1, 2, 4, 16) reproduced the local scores exactly. Encoding inputs with 3.2.0 training histogram bins reduced the maximum error below 0.000008 on both 3.3.0 and 3.4.1. See the [3.3.0 quantile sketch changes](https://xgboost.readthedocs.io/en/latest/changes/v3.3.0.html).
+
+Confirmed across 14 development folds: XGBoost 3.2.0 reproduced all validation cuts and threshold flags. Of 3,218,257 probabilities, 190,881 differed numerically, four by more than 0.000001. Maximum absolute error was 0.000007551. Both archive files agreed by asset, time and label. Monthly budget flags matched at 1%, 2% and 5% on both subsets. No paired leads changed under monthly ranks or rolling thresholds. All 21 retrospective allocation counts matched at 2,437 false alarms.
+
+The [original machine check](https://github.com/Goodie-Goody/maic/pull/98#issuecomment-7872078864) confirmed XGBoost 3.2.0 and Python 3.11.2. The earlier clock ablation and pre-filter dispatch results above use 3.4.1 refits. Use the 3.2.0 results below for comparison with the archive.
+
+### 19 Dec 2026: repeat the frozen analyses with XGBoost 3.2.0
+
+Confirmed on the same development folds. The full fit matched the 3.2.0 parity run exactly. Full and market scores on labelled rows matched the pre-filter refits. The MAIC evaluator reproduced all six lead vectors and false counts at the monthly 1% budget (23,340 flagged minutes per model).
+
+| Inputs | Scheduled hits at 10 min | Outside hits at 10 min | False per series-day |
+|---|---:|---:|---:|
+| Full | 213 | 51 | 1.473 |
+| Calendar only | 220 | 5 | 0.780 |
+| Without calendar | 62 | 138 | 2.328 |
+
+Scheduled recall, full minus calendar: -1.23 pp [-7.11, 4.60]. Outside, removing calendar inputs gained 7.54 pp [5.42, 9.62] and added 1,386 false alarms. Intervals use 10,000 paired UTC-day draws within folds.
+
+| Pre-filter replay, 279 days | Scheduled | Outside | Confirmed false | Unknown |
+|---|---:|---:|---:|---:|
+| Full | 211 | 42 | 2,354 | 358 |
+| Suppress only | 207 | 41 | 2,019 | 336 |
+| Reuse after 90 min | 207 | 47 | 2,192 | 402 |
+| Reuse after 24 h | 207 | 48 | 2,177 | 400 |
+| Mean score | 144 | 116 | 3,899 | 889 |
+
+The 90-minute policy kept 207/211 scheduled detections. Outside it gained six and lost one (+0.43 pp [-0.09, 1.09]). Total gain: one start (+0.06 pp [-0.37, 0.54]). Random placement matched or beat 47 in 22/100 runs at identical daily addition counts. Keep this exploratory. Feedback delays remain assumptions.
