@@ -42,3 +42,16 @@ def test_fold_smoke():
     r = audit_fold(cfg, frame(0), frame(1), frame(2), events)
     assert r['full']['brier_delta']['estimate'] == 0
     assert r['peer']['long_events'] == 1
+    assert {'local_calibrated', 'peer_calibrated', 'trade_calibrated', 'book_calibrated'} <= r.keys()
+
+
+def test_pooled_pairs_assets_and_preserves_fold_sizes():
+    from maic.signal_audit import pooled
+    t = datetime(2026, 1, 1)
+    panel = pl.DataFrame({'fold': [1, 1, 2], 'time': [t, t, t+timedelta(days=31)],
+                          'target': [0, 1, 1], 'calibrated': [0., 1., 0.], 'local_calibrated': [1., 0., 1.]})
+    # Each fold has one day. Every draw must retain both rows of the first day.
+    r = pooled(panel)['local_calibrated']
+    assert r['folds_better'] == 1
+    assert r['delta_vs_calibrated'] == pytest.approx(1/3)
+    assert r['ci95'] == pytest.approx([1/3, 1/3])

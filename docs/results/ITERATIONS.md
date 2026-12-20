@@ -3,6 +3,26 @@
 Development data: Binance + Bybit, 14 monthly walk-forward folds (Oct 2025 – Nov 2026).
 OKX stays locked until the final run; it is the clean test of whatever is chosen here.
 
+### 19 Dec 2026: probability calibration and market signals (#94, #95)
+
+Validation calibration reduced the full model's pooled Brier score from 0.114505 to 0.021062. Reversing the training class weight alone gave 0.021197. Calibration beat that correction in 9 of 14 months. Within each month, average precision changed by less than 0.000001. Pooled average precision rose from 0.151368 to 0.154560 because scores from different months can change order.
+
+We compared 3,216,780 series-minutes with finite relative depth among 3,218,257 known test labels. For each model and month, we fit logistic regression on validation score logits. The hybrid also uses relative depth. The table reports Brier differences from the calibrated full model, multiplied by 1,000,000. Negative values favor the variant. Off-window rows have no scheduled minute in the next 30 minutes (2,894,626 rows).
+
+| Variant | All rows (95% interval) | Off-window (95% interval) |
+|---|---:|---:|
+| One-minute local depth and flow changes | +4.72 [-16.83, 25.81] | -8.99 [-18.86, 0.40] |
+| Previous-minute peer depth | +8.42 [-27.99, 45.29] | +30.20 [15.26, 45.59] |
+| Hybrid | +1.75 [-20.27, 22.80] | -14.96 [-33.59, 1.73] |
+
+The exploratory 3.4.1 run favored local changes (-24.62) and peer depth (-32.80) on pooled rows. Both differences reversed with XGBoost 3.2.0. Dropping one month at a time also changed both signs in the 3.2.0 run. Keep the calibrated full model as the reference. These scores do not measure earlier warnings.
+
+We resampled UTC days within each fold, keeping all assets and models together (5,000 draws, seed 42). Percentile intervals condition on fitted scores and omit multiplicity adjustments. They do not account for dependence across days.
+
+Run `python -m maic.signal_audit --data /path/to/data` with the project's dependencies and `xgboost==3.2.0`. The replay used Python 3.12, Polars 1.37.0, NumPy 2.5.4 and scikit-learn 1.9.1. The data root contains `features`, `labels` and `events`. The first 14 JSON lines compare each fold with raw `full` at the row level. Long-event counts use a fixed 0.5 cutoff. The last line compares pooled scores with `calibrated` for `all` and `off`. `unweighted` reverses the positive-class weight w via p / (p + w(1 - p)).
+
+### Benchmark runs
+
 | # | Date | Runs | Change | Result (pooled PR-AUC lift; all rows / unscheduled) | Decision |
 |---|---|---|---|---|---|
 | 0 | 3 Dec | `v2_baselines` | 9 baselines | best: clock 3.8× / depth_vs_threshold 3.0× | the bar to beat |
