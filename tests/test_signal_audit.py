@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -17,6 +18,46 @@ def test_peer_excludes_self_and_future():
     assert out.head(4).equals(lagged_signals(df.head(4)).sort('time','asset'))
     with pytest.raises(ValueError):
         lagged_signals(pl.concat([df, df]))
+
+
+@pytest.mark.parametrize('local', [[], [float('nan')], [None]])
+def test_peer_survives_missing_local_depth(local):
+    t = datetime(2026, 1, 1)
+    venues = ['B'] + ['A'] * len(local) + ['A', 'B']
+    df = pl.DataFrame({'asset': venues, 'venue': venues, 'symbol': ['BTC']*len(venues),
+                       'time': [t]*(1+len(local)) + [t+timedelta(minutes=1)]*2,
+                       'relbook_depth_vs_line': [2., *local, 3., 4.], 'OFI_60s': [1.]*len(venues)})
+    current = lagged_signals(df).filter(pl.col('time') > t).sort('asset')
+    assert current['peer_depth'].to_list() == [2., None]
+    assert current['depth_change'].to_list() == [None, 2.]
+    if not local:
+        assert current['flow_change'][0] is None
+
+
+def test_skips_incomplete_folds(monkeypatch, capsys):
+    import maic.signal_audit as audit
+    cfg = audit.load_config('configs/v2_xgboost_both_rel.yaml')
+    folds = audit.make_folds(cfg.split.folds, 30, 60)
+    assets = [s for s in cfg.assets if not s.startswith('okx.')]
+    f = folds[-1]
+    times = [f.train_start, f.train_cut-timedelta(hours=1), f.test_start]
+    data = pl.DataFrame({'asset': assets, 'time': [t for t in times for _ in range(2)],
+                         'target': [0, 1]*3, 'relbook_depth_vs_line': [1.]*6})
+    monkeypatch.setattr('sys.argv', ['signal_audit'])
+    monkeypatch.setattr(audit.xgboost, '__version__', '3.2.0')
+    monkeypatch.setattr(audit, 'load_dataset', lambda cfg: data)
+    monkeypatch.setattr(audit, 'load_events', lambda cfg: data.rename({'time': 'start'}))
+    monkeypatch.setattr(audit, 'add_relative_features', lambda df, groups: df)
+    monkeypatch.setattr(audit, 'lagged_signals', lambda df: df)
+    monkeypatch.setattr(audit, 'score_fold', lambda *args: {'calibrated': np.array([.1, .9])})
+    monkeypatch.setattr(audit, 'audit_fold', lambda *args: {})
+    audit.main()
+    rows = list(map(json.loads, capsys.readouterr().out.splitlines()))
+    assert all('skipped' in r for r in rows[:13])
+    assert rows[13]['fold'] == 14 and rows[-1]['all']['rows'] == 2
+    data = data.with_columns(pl.lit(0).alias('target'))
+    with pytest.raises(ValueError, match='No usable'):
+        audit.main()
 
 
 def test_hybrid_uses_depth_when_scores_are_constant():

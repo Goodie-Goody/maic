@@ -23,16 +23,19 @@ def lagged_signals(df):
     keys = ['symbol', 'time']
     if df.select('venue', *keys).is_duplicated().any():
         raise ValueError('Duplicate venue minute')
-    depth = pl.col('relbook_depth_vs_line')
+    depth = pl.col('relbook_depth_vs_line').fill_nan(None)
     flow = pl.col('OFI_60s')
-    lag = df.select('asset', pl.col('time') + pl.duration(minutes=1),
-                    (depth.sum().over(keys) - depth.fill_null(0)).alias('peer_sum'),
-                    (depth.count().over(keys).cast(pl.Int64) - depth.is_not_null().cast(pl.Int64)).alias('peers'),
+    lag = df.select('asset', 'symbol', pl.col('time') + pl.duration(minutes=1),
                     depth.alias('past_depth'), flow.alias('past_flow'))
-    return df.join(lag, on=['asset', 'time'], how='left', validate='1:1').with_columns(
-        pl.when(pl.col('peers') > 0).then(pl.col('peer_sum') / pl.col('peers')).alias('peer_depth'),
+    past = pl.col('past_depth')
+    totals = lag.group_by(keys).agg(past.sum().alias('total_depth'), past.count().alias('observed'))
+    joined = df.join(lag.drop('symbol'), on=['asset', 'time'], how='left', validate='1:1')
+    joined = joined.join(totals, on=keys, how='left', validate='m:1')
+    peers = pl.col('observed') - past.is_not_null().cast(pl.UInt32)
+    return joined.with_columns(
+        pl.when(peers > 0).then((pl.col('total_depth') - past.fill_null(0)) / peers).alias('peer_depth'),
         (depth - pl.col('past_depth')).alias('depth_change'),
-        (flow - pl.col('past_flow')).alias('flow_change')).drop('past_depth', 'past_flow', 'peers', 'peer_sum')
+        (flow - pl.col('past_flow')).alias('flow_change')).drop('past_depth', 'past_flow', 'observed', 'total_depth')
 
 
 def calibrated_scores(validation, test, y, depth_validation=None, depth_test=None):
@@ -153,16 +156,21 @@ def main():
         boundary = fold.train_cut - timedelta(days=cfg.validation_days)
         fit = train.filter(pl.col('time') <= boundary-gap)
         val = train.filter(pl.col('time') > boundary)
-        if any(d[cfg.label_column].n_unique() != 2 for d in (fit, val, test)):
-            raise ValueError(f'Fold {fold.number}: empty or single class')
+        counts = coverage.filter(fold.test_mask())
+        info = {'fold': fold.number, 'joined': counts.height, 'known': counts['known'].sum(), 'rows': test.height}
+        invalid = [name for name, data in [('fit', fit), ('calibration', val), ('test', test)]
+                   if data[cfg.label_column].n_unique() != 2]
+        if invalid:
+            print(json.dumps({**info, 'skipped': 'empty or single class: ' + ', '.join(invalid)}), flush=True)
+            continue
         scores = score_fold(cfg, fit, val, test)
         panels.append(test.select(pl.lit(fold.number).alias('fold'), 'time', pl.col(cfg.label_column).alias('target'),
                                   *[pl.Series(k, v) for k, v in scores.items()]))
-        counts = coverage.filter(fold.test_mask())
         starts = events.filter(pl.col('start').is_between(fold.test_start, fold.test_end, closed='left'))
         report = audit_fold(cfg, fit, val, test, starts, scores)
-        print(json.dumps({'fold': fold.number, 'joined': counts.height, 'known': counts['known'].sum(),
-                          'rows': test.height, **report}), flush=True)
+        print(json.dumps({**info, **report}), flush=True)
+    if not panels:
+        raise ValueError('No usable development folds')
     panel = pl.concat(panels)
     off = ~horizon_touches_windows(panel['time'], cfg.events.horizon_minutes, cfg.scheduled_windows or DEFAULT_WINDOWS)
     print(json.dumps({'all': pooled(panel), 'off': pooled(panel.filter(pl.Series(off)))}))
