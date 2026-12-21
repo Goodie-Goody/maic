@@ -74,8 +74,8 @@ def load_dataset(cfg: ExperimentConfig, columns: list[str] | None = None) -> pl.
             # "depth vs its stress line" input uses the MAIN target's line
             main = io.read_asset_table(cfg.data_root, cfg.feature_line_labels_dir, asset)
             lab = lab.join(main.select("time", "asset", pl.col("threshold").alias("feature_line")),
-                           on=["asset", "time"], how="left")
-        frames.append(f.join(lab, on=["asset", "time"], how="inner"))
+                            on=["asset", "time"], how="left", validate="1:1")
+        frames.append(f.join(lab, on=["asset", "time"], how="inner", validate="1:1"))
     df = pl.concat(frames, how="diagonal_relaxed").sort("asset", "time")
     # Coin identity is a feature; venue identity is NOT (the held-out venue
     # would otherwise be an unseen category).
@@ -295,15 +295,17 @@ def run_experiment(cfg: ExperimentConfig | str | Path, df: pl.DataFrame | None =
             train = train.filter(pl.col("venue").is_in(cfg.train_venues))
         if cfg.test_venues is not None:
             test = test.filter(pl.col("venue").is_in(cfg.test_venues))
+        coverage = test.group_by("asset").agg(pl.len().alias("joined_rows"),
+                     pl.col(cfg.label_column).null_count().alias("missing_labels")).sort("asset").to_dicts()
         train = train.drop_nulls([cfg.label_column])
         test = test.drop_nulls([cfg.label_column])
         if train.is_empty() or test.is_empty() or train[cfg.label_column].sum() == 0:
-            results["folds"].append({"fold": fold.number, "skipped": "empty train or test"})
+            results["folds"].append({"fold": fold.number, "coverage": coverage, "skipped": "empty train or test"})
             continue
         ytr = train[cfg.label_column].to_numpy()
         yte = test[cfg.label_column].to_numpy()
         unsched = ~horizon_touches_windows(test["time"], cfg.events.horizon_minutes, windows)
-        fr = {"fold": fold.number, "train_rows": int(len(ytr)), "test_rows": int(len(yte)),
+        fr = {"fold": fold.number, "coverage": coverage, "train_rows": int(len(ytr)), "test_rows": int(len(yte)),
               "test_rows_unscheduled": int(unsched.sum()),
               "train_cut": fold.train_cut.isoformat(), "test_start": fold.test_start.isoformat(),
               "scores": {}}
