@@ -142,6 +142,9 @@ def build_event_labels(features: pl.DataFrame, cfg: EventConfig, bar_seconds: in
 #           = 0   every minute of (t, t + horizon] is known, no event starts there
 #           = null otherwise, or t is inside a stress run, or the horizon runs
 #             past the data.
+#
+# A new run inside the cooldown (a "repeat") is not an event. ``cfg.repeats`` says
+# what the minutes before it get: 0 (v2: stress ahead, labelled calm), null, or 1.
 
 def _runs(flag: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Start (inclusive) and end (exclusive) indices of True runs."""
@@ -186,6 +189,8 @@ def stress_labels(feats: pl.DataFrame, cfg: EventConfig, bar_seconds: int = 60,
     ``adjust="clock"``: the measure is first divided by its usual level at this
     New York clock time (``clock_profile``), so stress means "unusually low for
     this time of day"."""
+    if cfg.repeats not in ("calm", "unknown", "stress"):
+        raise ValueError(f"events.repeats must be calm, unknown or stress, got {cfg.repeats!r}")
     asset = asset or (feats["asset"][0] if "asset" in feats.columns else "asset")
     f = feats.sort("time").unique("time", keep="last", maintain_order=True)
     grid = pl.DataFrame({"time": pl.datetime_range(f["time"].min(), f["time"].max(),
@@ -230,6 +235,7 @@ def stress_labels(feats: pl.DataFrame, cfg: EventConfig, bar_seconds: int = 60,
     in_event = np.zeros(n, bool)
     clean_start = np.zeros(n, bool)
     cens_start = np.zeros(n, bool)
+    repeat_start = np.zeros(n, bool)                    # new runs inside the cooldown
     ev, last_end = [], None
     gtimes = g["time"].to_list()
     for i, j in zip(starts.tolist(), ends.tolist()):
@@ -239,6 +245,14 @@ def stress_labels(feats: pl.DataFrame, cfg: EventConfig, bar_seconds: int = 60,
         in_event[i:j] = True                           # stressed now: nothing to forecast
         if last_end is not None and (i - last_end) < cool:
             last_end = j                               # continuation of the previous episode
+            repeat_start[i] = True
+            if cfg.repeats == "stress":                # its start is sure only if the minute before is known
+                sure = bool(known[i - 1])
+                (clean_start if sure else cens_start)[i] = True
+                ev.append({"asset": asset, "start": gtimes[i],
+                           "end": gtimes[j - 1] + timedelta(seconds=bar_seconds),
+                           "duration_s": float((j - i) * bar_seconds),
+                           "start_censored": not sure, "end_censored": bool(cut_by_unknown)})
             continue
         a = max(0, i - cool)
         censored = i - cool < 0 or (unknown_cum[i] - unknown_cum[a]) > 0
@@ -260,6 +274,9 @@ def stress_labels(feats: pl.DataFrame, cfg: EventConfig, bar_seconds: int = 60,
     has_unknown = (unknown_cum[hi] - unknown_cum[lo]) > 0
     full = k + H < n
     tgt = np.where(has_clean, 1.0, np.where(has_unknown | has_cens, np.nan, 0.0))
+    if cfg.repeats == "unknown":
+        rs = np.concatenate([[0], np.cumsum(repeat_start)])
+        tgt[((rs[hi] - rs[lo]) > 0) & ~has_clean] = np.nan
     tgt[~full | in_event] = np.nan
 
     labels = g.select("time").with_columns(

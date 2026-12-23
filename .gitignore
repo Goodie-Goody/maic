@@ -137,3 +137,7 @@ verify_inference_log.sh
 __pycache__/
 .pytest_cache/
 *.egg-info/
+
+# frozen bundles and live output
+/frozen/
+/live/

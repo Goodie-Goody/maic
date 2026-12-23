@@ -73,6 +73,8 @@ def main():
     ap.add_argument("--ncols", type=int, default=2, help="figure columns (venues side by side)")
     ap.add_argument("--replot", action="store_true",
                     help="redraw the figure from the saved window.csv / events.csv only (no data access)")
+    ap.add_argument("--recount", action="store_true",
+                    help="rewrite summary.md from the saved window.csv / events.csv only (no data access)")
     ap.add_argument("--gap-label", default=TXT["gap_label"])
     args = ap.parse_args()
     if args.runs:
@@ -89,12 +91,15 @@ def main():
     ym = t0.strftime("%Y-%m")
     out = ROOT / "docs" / "results" / "case_study" / args.name
     out.mkdir(parents=True, exist_ok=True)
-    if args.replot:
+    if args.replot or args.recount:
         tcols = {"time": pl.Datetime("us", "UTC")}
         df = pl.read_csv(out / "window.csv", try_parse_dates=True).with_columns(
             pl.col("time").cast(pl.Datetime("us", "UTC")))
         events = pl.read_csv(out / "events.csv", try_parse_dates=True).with_columns(
             pl.col("start").cast(pl.Datetime("us", "UTC")))
+        if args.recount:
+            summarise(df, events, [c for c in df.columns if c not in WINDOW_COLUMNS], cfg, args.name, t0, t1, out)
+            return
         series = [a for a in cfg.assets if a in set(df["asset"].unique())]
         plot(df, events, series, args.name, t0, t1, out / "figure.png", args.ncols)
         return
@@ -130,32 +135,50 @@ def main():
     df.write_csv(out / "window.csv")
     events.write_csv(out / "events.csv")
 
-    # did a warning come in the 30 minutes before each event? (lead in minutes)
-    H = cfg.events.horizon_minutes
+    summarise(df, events, list(RUNS), cfg, args.name, t0, t1, out)
+    plot(df, events, series, args.name, t0, t1, out / "figure.png", args.ncols)
+
+
+WINDOW_COLUMNS = {"time", "mid_last", "book_depth_2bps_min", "threshold", "known", "asset"}
+
+
+def warned_lead(d: pl.DataFrame, label: str, start: datetime, horizon: float, hold: float) -> int | None:
+    """Minutes between the start and the first minute, in the ``horizon`` before it, at which the
+    warning had held for ``hold`` minutes (the paper's rule). It may have begun before the horizon.
+    ``d``: one series, 1-minute rows. None = no such warning."""
+    on = set(d.filter(pl.col(label).fill_null(False))["time"].to_list())
+    for k in range(int(horizon), 0, -1):
+        t = start - timedelta(minutes=k)
+        if all(t - timedelta(minutes=j) in on for j in range(max(1, int(hold)))):
+            return k
+    return None
+
+
+def summarise(df, events, labels, cfg, name, t0, t1, out: Path) -> None:
+    H, hold = cfg.events.horizon_minutes, cfg.warning_min_minutes
     rows = []
     for e in events.iter_rows(named=True):
-        r = {"asset": e["asset"], "start": e["start"], "minutes": e["duration_s"] / 60,
-             "clean": not e.get("start_censored", False)}
-        before = df.filter((pl.col("asset") == e["asset"]) & (pl.col("time") >= e["start"] - timedelta(minutes=H))
-                           & (pl.col("time") < e["start"]))
-        for label in RUNS:
-            hit = before.filter(pl.col(label).fill_null(False))
-            r[label] = round((e["start"] - hit["time"].min()).total_seconds() / 60) if hit.height else None
-        rows.append(r)
-    lines = [f"# Case study: {args.name} ({t0:%d %b %Y %H:%M} to {t1:%d %b %Y %H:%M} UTC)", "",
+        d = df.filter(pl.col("asset") == e["asset"])
+        rows.append({"asset": e["asset"], "start": e["start"], "minutes": e["duration_s"] / 60,
+                     "clean": not e.get("start_censored", False),
+                     # the window must hold every minute the rule looks at
+                     "judged": e["start"] - timedelta(minutes=H + max(1, int(hold)) - 1) > t0,
+                     **{x: warned_lead(d, x, e["start"], H, hold) for x in labels}})
+    lines = [f"# Case study: {name} ({t0:%d %b %Y %H:%M} to {t1:%d %b %Y %H:%M} UTC)", "",
              "Illustration only. Warnings use each run's cut for this test month (chosen on training data).",
-             f"Cells: minutes of warning before the event started (empty = no warning in the {H} min before).", "",
-             "| series | event start (UTC) | lasted (min) | clean | " + " | ".join(RUNS) + " |",
-             "|" + "---|" * (4 + len(RUNS))]
+             f"Cells: minutes of warning before the event started (empty = no warning that had held for {hold:g} minutes",
+             f"at any point in the {H} min before; it may have begun earlier;",
+             "n/a = the event starts too early in this window to tell; not counted).", "",
+             "| series | event start (UTC) | lasted (min) | clean | " + " | ".join(labels) + " |",
+             "|" + "---|" * (4 + len(labels))]
     for r in rows:
         lines.append(f"| {r['asset']} | {r['start']:%d %b %H:%M} | {r['minutes']:.0f} | {r['clean']} | "
-                     + " | ".join("" if r[k] is None else str(r[k]) for k in RUNS) + " |")
-    caught = {k: sum(r[k] is not None for r in rows) for k in RUNS}
-    lines += ["", f"Events: {len(rows)}; warned in time: " + ", ".join(f"{k} {v}" for k, v in caught.items()), ""]
-    (out / "summary.md").write_text("\n".join(lines) + "\n")
+                     + " | ".join("n/a" if not r["judged"] else "" if r[k] is None else str(r[k]) for k in labels) + " |")
+    judged = [r for r in rows if r["judged"]]
+    caught = {k: sum(r[k] is not None for r in judged) for k in labels}
+    lines += ["", f"Events: {len(judged)}; warned in time: " + ", ".join(f"{k} {v}" for k, v in caught.items()), ""]
+    (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print("\n".join(lines))
-
-    plot(df, events, series, args.name, t0, t1, out / "figure.png", args.ncols)
 
 
 def runs_of(t, on):

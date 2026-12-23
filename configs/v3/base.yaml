@@ -1,0 +1,8 @@
+# Repeat collapses and crash robustness: docs/results/CRASH_ROBUST_DESIGN.md (23 Dec 2026).
+# Main target of these runs: minutes before a repeat collapse are unknown, not calm.
+extends: ../v2_base.yaml
+name: v3_base
+labels_dir: labels_repeats_unknown
+events_dir: events_repeats_unknown
+events:
+  repeats: unknown

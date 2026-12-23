@@ -410,3 +410,30 @@ Scheduled recall, full minus calendar: -1.23 pp [-7.11, 4.60]. Outside, removing
 | Mean score | 144 | 116 | 3,899 | 889 |
 
 The 90-minute policy kept 207/211 scheduled detections. Outside it gained six and lost one (+0.43 pp [-0.09, 1.09]). Total gain: one start (+0.06 pp [-0.37, 0.54]). Random placement matched or beat 47 in 22/100 runs at identical daily addition counts. Keep this exploratory. Feedback delays remain assumptions.
+
+### 23 Dec 2026: crash case studies recounted with the 2-minute rule (no model re-run)
+
+The paper counts a warning once it has held for 2 minutes. `08_case_study.py` counted any single flagged minute in the 30
+minutes before an event. Fixed: the warning must have held for `warning_min_minutes` at some point in those 30 minutes; it
+may have begun earlier. Recounted from the saved `window.csv` and `events.csv` files (`--recount`). Figures are unchanged.
+Four December events start at 18:01-18:02, one or two minutes into the saved window, so the rule cannot be checked for them;
+they are shown as n/a and left out of both columns (published counts over all 14: 10, 12, 10).
+
+| Events warned in time | XGBoost | Logistic | State rule |
+|---|---|---|---|
+| 10 Oct 2025 (12 events) | 5 -> 4 | 11 -> 9 | 11 -> 7 |
+| 4 Dec 2026 (10 of 14) | 8 -> 8 | 10 -> 10 | 8 -> 3 |
+| Terra, May 2022 (45) | 35 -> 30 | 38 -> 35 | 42 -> 34 |
+| FTX, Nov 2022 (34) | 30 -> 27 | 32 -> 29 | 34 -> 30 |
+
+The paper's crash paragraphs and lead times need these numbers. In the Terra week logistic regression now catches one more
+event than the state rule. The main tables use another function and are not affected.
+
+Also from the saved October window: in the 30 minutes before the 20:51 crash, median depth was 1.7 to 2.3 times the stress
+line on every series. Depth had not left the training range before the crash, so it does not explain the missed warnings.
+Volatility and order flow were not checked.
+
+### 23 Dec 2026: repeat collapses, crash robustness and a warning log (design only, nothing run)
+
+`CRASH_ROBUST_DESIGN.md`, configs `configs/v3/`, runner `pipeline/20_crash_robust.sh`. Code tested on synthetic data only.
+With default settings, labels, events, scores and metrics on a synthetic store are identical to `v2` at 15485ee.

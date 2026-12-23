@@ -56,9 +56,11 @@ def load_run(rdir: Path, rename_model: str | None = None) -> tuple[pl.DataFrame,
     cuts = {}                                                  # (scorer, fold) -> cut
     for f in res["folds"]:
         for name, r in f.get("scores", {}).items():
-            cuts[(rename_model if name == "model" and rename_model else name, f["fold"])] = r["cut"]
+            new = {"model": rename_model, "model_or_rule": f"{rename_model}+rule"}.get(name, name) if rename_model else name
+            cuts[(new, f["fold"])] = r["cut"]
     if rename_model:
-        df = df.select(*KEYS, pl.col("model").alias(rename_model))
+        both = [pl.col("model_or_rule").alias(f"{rename_model}+rule")] if "model_or_rule" in df.columns else []
+        df = df.select(*KEYS, pl.col("model").alias(rename_model), *both)
     return df, cuts
 
 
@@ -139,7 +141,7 @@ def evaluate_group(task):
                            "false_alarms_per_series_day": round(m.get("false_alarms_per_day", np.nan), 2),
                            "lead_median_min": round(m.get("lead_median_min", np.nan), 1)})
     for m_ in models:
-        for b in [b for b in PAIRED_BASELINES if b in d.columns]:
+        for b in [b for b in [*PAIRED_BASELINES, *G.get("against", [])] if b in d.columns and b != m_]:
             p = paired_difference(d[m_].cast(pl.Float64).fill_null(np.nan).to_numpy(),
                                   d[b].cast(pl.Float64).fill_null(np.nan).to_numpy(), y, blocks, n_boot)
             paired.append({"subset": subset, "group": gname, "model": m_, "baseline": b,
@@ -156,6 +158,7 @@ def main():
     ap.add_argument("--results", default=str(ROOT / "results"))
     ap.add_argument("--baselines", default="v2_baselines")
     ap.add_argument("--models", nargs="*", default=None)
+    ap.add_argument("--against", nargs="*", default=[], help="also pair every model with these runs")
     ap.add_argument("--n-boot", type=int, default=100)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--block-minutes", type=int, default=1440,
@@ -168,11 +171,14 @@ def main():
     base, cuts = load_run(rroot / args.baselines)
     df = base.select(*KEYS, "y_true", "unscheduled", *[b for b in KEY_BASELINES if b in base.columns])
     models = [m for m in (args.models or MODELS) if (rroot / m / "metrics.json").exists()]
+    combined = []                                     # "model or depth rule" scores, where a run has them
     for m in models:
         md, mc = load_run(rroot / m, rename_model=m)
         df = df.join(md, on=KEYS, how="left")
         cuts |= mc
+        combined += [f"{m}+rule"] if f"{m}+rule" in md.columns else []
         print(f"[load] {m}: {md.height} rows, matched {df[m].is_not_null().sum()}", flush=True)
+    models += combined
     scorers = models + [b for b in KEY_BASELINES if b in df.columns]
     df = df.with_columns(pl.col("asset").str.split(".").list.get(0).alias("venue")).sort("asset", "time")
 
@@ -189,7 +195,7 @@ def main():
     groups = [("all series", None)] + [(v, ("venue", v)) for v in sorted(df["venue"].unique())] \
         + [(a, ("asset", a)) for a in sorted(assets)]
     G.update(df=df, events=events, scorers=scorers, models=models, cuts=cuts, H=H, n_boot=args.n_boot,
-             block_minutes=args.block_minutes, min_minutes=cfg.warning_min_minutes,
+             block_minutes=args.block_minutes, against=args.against, min_minutes=cfg.warning_min_minutes,
              bar_seconds=cfg.features.bar_seconds)
     tasks = [(subset, g) for subset in ("all", "unscheduled") for g in groups]
     rows, paired, budget = [], [], []
@@ -236,7 +242,7 @@ def main():
                                            pl.col("false_alarms_per_series_day").round(1)).alias("cell"))
             lines += table(bt.pivot(on="budget_pct", index="scorer", values="cell"))
         lines.append("")
-    (out / "report.md").write_text("\n".join(lines))
+    (out / "report.md").write_text("\n".join(lines), encoding="utf-8")
     print(f"[ok] report written to {out}")
 
 

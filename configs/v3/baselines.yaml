@@ -1,0 +1,5 @@
+extends: base.yaml
+name: v3_baselines
+model:
+  name: none
+baselines: [base_rate, clock, rule:RV_300s:above, depth_vs_threshold]
