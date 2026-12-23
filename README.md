@@ -78,6 +78,16 @@ what differs from the base (`extends: v2_base.yaml`).
 
 Each experiment is one small config file: copy the closest one and change what differs.
 
+### Next: crash robustness and a live warning log
+
+Designed, not yet run on market data: [design](docs/results/CRASH_ROBUST_DESIGN.md).
+
+```bash
+bash pipeline/20_crash_robust.sh                  # development runs; needs the feature store and v2's saved scores
+python pipeline/04c_freeze.py --config configs/v3/xgboost_r3.yaml --train-end 2026-12-14 --out frozen/r3.joblib
+python pipeline/19_live.py score --bundle frozen/r3.joblib --root data/live --out live      # then: resolve, compare
+```
+
 ## Contributing
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md): issues, branches, reviews, and the rules that keep the study honest.
@@ -107,6 +117,7 @@ src/maic/
   evaluate/       PR-AUC etc., warnings, lead time, event metrics, block bootstrap
   validation.py   drawdown + cross-asset validators, joined on time
   experiment.py   run_experiment(config)
+  live.py         score new minutes with a frozen model; append-only warning log; outcomes later
 pipeline/         thin command-line wrappers
 configs/          experiment YAMLs
 tests/            pytest suite (synthetic data, runs in seconds)

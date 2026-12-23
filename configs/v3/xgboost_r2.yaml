@@ -1,0 +1,4 @@
+# + an empty book reads as extreme, not as missing.
+extends: xgboost_r1.yaml
+name: v3_xgboost_r2
+empty_book: floor

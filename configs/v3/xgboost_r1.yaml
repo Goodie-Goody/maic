@@ -1,0 +1,4 @@
+# + fit again on all training rows once the cut is chosen.
+extends: xgboost_r0.yaml
+name: v3_xgboost_r1
+refit_full: true

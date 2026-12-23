@@ -1,0 +1,6 @@
+# The v2 recipe on this target.
+extends: base.yaml
+name: v3_xgboost_r0
+feature_groups: [trade, book, clock, relative]
+model_or_rule: true
+save_models: true

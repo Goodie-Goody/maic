@@ -1,0 +1,8 @@
+# Only for writing the two new targets (labels_repeats_unknown/, labels_repeats_stress/):
+#   python pipeline/03_make_labels.py --config configs/v3/labels.yaml --variants repeats_unknown repeats_stress
+# Name the variants: "all" would also rewrite v2's robustness targets.
+extends: ../v2_base.yaml
+name: v3_labels
+label_variants:
+  repeats_unknown: {repeats: unknown}
+  repeats_stress: {repeats: stress}

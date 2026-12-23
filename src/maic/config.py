@@ -52,6 +52,8 @@ class EventConfig:
     min_duration_minutes: int = 2        # measure must stay past the threshold this long
     cooldown_minutes: int = 60           # gap needed before a new event can start
     horizon_minutes: int = 30            # target = an event STARTS within (t, t+h]
+    repeats: str = "calm"                # minutes before a new run that starts INSIDE the cooldown:
+                                         # "calm" = target 0 (v2), "unknown" = no target, "stress" = target 1
 
 
 @dataclass
@@ -106,6 +108,11 @@ class ExperimentConfig:
     # Robustness targets: name -> changes to `events` (+ optional source: side_bars,
     # adjust: clock). Each is written to labels_{name}/ and events_{name}/.
     label_variants: dict[str, dict] = field(default_factory=dict)
+    # Crash robustness (docs/results/CRASH_ROBUST_DESIGN.md). Defaults = the frozen v2 behaviour.
+    refit_full: bool = False           # after choosing the cut, fit again on ALL training rows
+    empty_book: str = "missing"        # depth of 0 in the relative inputs: "missing" or "floor" (1 USDT)
+    model_or_rule: bool = False        # also score "model or depth rule, whichever is more alarmed"
+    save_models: bool = False          # store model.joblib per fold (see maic/live.py)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -131,7 +138,7 @@ def read_config_dict(path: str | Path) -> dict:
     """YAML -> dict, following ``extends: other.yaml`` (path relative to this file).
     The child only lists what differs from its parent."""
     path = Path(path)
-    raw = yaml.safe_load(path.read_text()) or {}
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     parent = raw.pop("extends", None)
     if parent:
         raw = _deep_merge(read_config_dict(path.parent / parent), raw)

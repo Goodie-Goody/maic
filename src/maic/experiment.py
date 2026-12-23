@@ -23,7 +23,7 @@ import polars as pl
 import yaml
 
 from maic import io
-from maic.baselines import (base_rate, clock_score, combined_score, fit_cut,
+from maic.baselines import (_pct, base_rate, clock_score, combined_score, fit_cut,
                             hmm_score, recent_events_score, rule_score)
 from maic.calendar import DEFAULT_WINDOWS, horizon_touches_windows, scheduled_events
 from maic.config import ExperimentConfig, load_config
@@ -131,7 +131,7 @@ def _rolling_mean_by(expr: pl.Expr, window: str, min_n: int) -> pl.Expr:
 
 
 def add_relative_features(df: pl.DataFrame, groups: set[str], measure: str = "book_depth_2bps_min",
-                          bar_seconds: int = 60) -> pl.DataFrame:
+                          bar_seconds: int = 60, empty_book: str = "missing") -> pl.DataFrame:
     """Each input compared with ITS OWN recent normal (past only), so the model
     sees "unusually thin / busy for this series right now" instead of raw
     dollars that mean different things per coin and per month:
@@ -140,7 +140,18 @@ def add_relative_features(df: pl.DataFrame, groups: set[str], measure: str = "bo
       rel_depth_vs_line   log(depth 2 bps / its stress line)  [book]
       rel_depth_chg_5m / _15m   change of log depth 2 bps over the last 5 / 15 minutes  [book]
 
-    Names start with "relbook_" or "reltrade_" so they follow the book / trade groups."""
+    Names start with "relbook_" or "reltrade_" so they follow the book / trade groups.
+
+    ``empty_book="floor"``: a depth under 1 USDT counts as 1 USDT, so an empty book reads as
+    extreme instead of as a missing value. The 7-day normal never includes empty minutes."""
+    if empty_book not in ("missing", "floor"):
+        raise ValueError(f"empty_book must be 'missing' or 'floor', got {empty_book!r}")
+
+    def now(c: str) -> pl.Expr:
+        if empty_book == "floor" and "depth" in c:
+            return pl.col(c).clip(lower_bound=1.0).log()            # null (not covered) stays null
+        return pl.when(pl.col(c) > 0).then(pl.col(c).log()).otherwise(None)
+
     cols = (REL_BOOK if "book" in groups else []) + (REL_TRADE if "trade" in groups else [])
     cols = [c for c in cols if c in df.columns]
     df = df.sort("asset", "time")
@@ -149,9 +160,9 @@ def add_relative_features(df: pl.DataFrame, groups: set[str], measure: str = "bo
     for c in cols:
         prefix = "relbook_" if c.startswith("book_") else "reltrade_"
         base = _rolling_mean_by(lg[c], "7d", 1440).over("asset")
-        exprs.append((lg[c] - base).alias(prefix + c.removeprefix("book_")))
+        exprs.append((now(c) - base).alias(prefix + c.removeprefix("book_")))
     if "book" in groups and measure in df.columns:
-        ld = pl.when(pl.col(measure) > 0).then(pl.col(measure).log()).otherwise(None)
+        ld = now(measure)
         line = "feature_line" if "feature_line" in df.columns else "threshold"
         if line in df.columns:
             exprs.append(pl.when(pl.col(line) > 0).then(ld - pl.col(line).log())
@@ -202,6 +213,13 @@ def needed_columns(cfg: ExperimentConfig) -> list[str] | None:
     return sorted(cols)
 
 
+def depth_rule_score(cfg: ExperimentConfig, df: pl.DataFrame) -> np.ndarray:
+    """The state rule: depth relative to its own stress line, higher = more alarming."""
+    col = "measure" if "measure" in df.columns else cfg.events.measure        # same scale as threshold
+    sign = -1.0 if cfg.events.direction == "below" else 1.0               # stress = further past the line
+    return (sign * (df[col] / df["threshold"]).cast(pl.Float64)).fill_null(np.nan).to_numpy()
+
+
 def score_baselines(cfg: ExperimentConfig, train: pl.DataFrame, test: pl.DataFrame,
                     events: pl.DataFrame | None) -> dict:
     """name -> (training targets used for the cut, training scores, test scores)."""
@@ -218,10 +236,7 @@ def score_baselines(cfg: ExperimentConfig, train: pl.DataFrame, test: pl.DataFra
             _, col, d = name.split(":")
             out[name] = (ytr, rule_score(train, col, d), rule_score(test, col, d))
         elif name == "depth_vs_threshold":                   # depth / its own stress threshold
-            col = "measure" if "measure" in train.columns else cfg.events.measure   # same scale as threshold
-            sign = -1.0 if cfg.events.direction == "below" else 1.0       # stress = further past the line
-            r = lambda df: sign * (df[col] / df["threshold"]).cast(pl.Float64)  # noqa: E731
-            out[name] = (ytr, r(train).fill_null(np.nan).to_numpy(), r(test).fill_null(np.nan).to_numpy())
+            out[name] = (ytr, depth_rule_score(cfg, train), depth_rule_score(cfg, test))
         elif name == "combined":
             a, b = combined_score(train, test, cfg.baseline_rules)
             out[name] = (ytr, a, b)
@@ -257,14 +272,65 @@ def _score_report(cfg, name, test, yte, score, cut, unsched, ev_all, ev_un) -> d
     return r
 
 
+def add_inputs(cfg: ExperimentConfig, df: pl.DataFrame) -> pl.DataFrame:
+    """Clock and relative inputs, the same for training and for live scoring."""
+    if "clock" in cfg.feature_groups:
+        df = add_clock_features(df)
+    if "relative" in cfg.feature_groups:
+        df = add_relative_features(df, set(cfg.feature_groups), FEATURE_LINE_MEASURE, cfg.features.bar_seconds,
+                                   cfg.empty_book)
+    return df
+
+
+def input_matrix(df: pl.DataFrame, cols: list[str]) -> np.ndarray:
+    v = df.select(cols).to_numpy().astype(np.float64)
+    return np.where(np.isfinite(v), v, np.nan)
+
+
+def model_or_rule_score(model_score, rule_score_, ref_model, ref_rule) -> np.ndarray:
+    """The higher of two percentiles among validation scores: alarmed when EITHER is."""
+    return np.fmax(_pct(ref_model, model_score), _pct(ref_rule, rule_score_))
+
+
+def fit_model(cfg: ExperimentConfig, train: pl.DataFrame, cols: list[str], train_cut) -> dict:
+    """Fit on training data up to a month before ``train_cut``; choose the warning cut on that
+    last month (never on test data). With ``refit_full`` the model is then fitted again on all
+    training rows and the cut is kept. ``train`` must already be free of null labels."""
+    y = cfg.label_column
+    val_start = train_cut - timedelta(days=cfg.validation_days)
+    gap = timedelta(minutes=cfg.events.horizon_minutes + cfg.split.embargo_minutes)
+    inner = train.filter(pl.col("time") <= val_start - gap)
+    val = train.filter(pl.col("time") > val_start)
+    if inner.is_empty() or val.is_empty() or inner[y].sum() == 0:
+        inner, val = train, train
+
+    def fit(rows):
+        yy = rows[y].to_numpy()
+        pos = max(yy.sum(), 1)
+        m = make_model(cfg.model.name, cfg.model.params, cfg.model.seed,
+                       pos_weight=float((len(yy) - pos) / pos), feature_names=cols)
+        m.fit(input_matrix(rows, cols), yy)
+        return m
+
+    model = fit(inner)
+    yval = val[y].to_numpy()
+    ref = model.predict_proba(input_matrix(val, cols))[:, 1]
+    out = {"cut": fit_cut(ref, yval), "inner_rows": inner.height, "val_rows": val.height}
+    if cfg.model_or_rule:
+        rule = depth_rule_score(cfg, val)
+        out |= {"ref_model": np.sort(ref[np.isfinite(ref)]), "ref_rule": np.sort(rule[np.isfinite(rule)])}
+        out["cut_or"] = fit_cut(model_or_rule_score(ref, rule, out["ref_model"], out["ref_rule"]), yval)
+    out["model"] = fit(train) if cfg.refit_full else model
+    return out
+
+
 def run_experiment(cfg: ExperimentConfig | str | Path, df: pl.DataFrame | None = None) -> dict:
     if not isinstance(cfg, ExperimentConfig):
         cfg = load_config(cfg)
     df = apply_lock_box(cfg, df if df is not None else load_dataset(cfg, needed_columns(cfg)))
-    if "clock" in cfg.feature_groups:
-        df = add_clock_features(df)
-    if "relative" in cfg.feature_groups:
-        df = add_relative_features(df, set(cfg.feature_groups), FEATURE_LINE_MEASURE, cfg.features.bar_seconds)
+    df = add_inputs(cfg, df)
+    if cfg.model.name == "lstm" and (cfg.refit_full or cfg.model_or_rule or cfg.save_models):
+        raise ValueError("refit_full, model_or_rule and save_models are not available for the LSTM")
     events = load_events(cfg)
     if events is not None:
         events = events.filter(pl.col("asset").is_in(df["asset"].unique().to_list()))
@@ -312,37 +378,42 @@ def run_experiment(cfg: ExperimentConfig | str | Path, df: pl.DataFrame | None =
             pl.lit(fold.number).alias("fold"))
 
         if has_model:
-            # Fit on training data up to a month before the cut; choose the warning
-            # cut on that last month (never on the test month), then score the test.
-            val_start = fold.train_cut - timedelta(days=cfg.validation_days)
-            gap = timedelta(minutes=cfg.events.horizon_minutes + cfg.split.embargo_minutes)
-            inner = train.filter(pl.col("time") <= val_start - gap)
-            val = train.filter(pl.col("time") > val_start)
-            if inner.is_empty() or val.is_empty() or inner[cfg.label_column].sum() == 0:
-                inner, val = train, train
-            X = lambda d: np.where(np.isfinite(v := d.select(cols).to_numpy().astype(np.float64)), v, np.nan)  # noqa: E731
-            yin = inner[cfg.label_column].to_numpy()
+            fitted = {}
             if cfg.model.name == "lstm":
                 # sequences per series, built from ALL minutes (also unlabelled ones) up to t
                 from maic.models_seq import LSTMModel
+                val_start = fold.train_cut - timedelta(days=cfg.validation_days)
+                gap = timedelta(minutes=cfg.events.horizon_minutes + cfg.split.embargo_minutes)
+                inner = train.filter(pl.col("time") <= val_start - gap)
+                val = train.filter(pl.col("time") > val_start)
+                if inner.is_empty() or val.is_empty() or inner[cfg.label_column].sum() == 0:
+                    inner, val = train, train
                 model = LSTMModel(cfg.model.params, cfg.model.seed).fit(inner, df, cols, cfg.label_column,
                                                                     cfg.features.bar_seconds)
                 cut = fit_cut(model.predict_proba(val), val[cfg.label_column].to_numpy())
                 prob = model.predict_proba(test)
+                n_inner, n_val = inner.height, val.height
             else:
-                pos = max(yin.sum(), 1)
-                model = make_model(cfg.model.name, cfg.model.params, cfg.model.seed,
-                                   pos_weight=float((len(yin) - pos) / pos))
-                model.fit(X(inner), yin)
-                cut = fit_cut(model.predict_proba(X(val))[:, 1], val[cfg.label_column].to_numpy())
-                prob = model.predict_proba(X(test))[:, 1]
+                fitted = fit_model(cfg, train, cols, fold.train_cut)
+                model, cut = fitted["model"], fitted["cut"]
+                n_inner, n_val = fitted["inner_rows"], fitted["val_rows"]
+                prob = model.predict_proba(input_matrix(test, cols))[:, 1]
+                if cfg.save_models:
+                    from maic.live import make_bundle, save_bundle
+                    save_bundle(make_bundle(cfg, fitted, cols, df, fold.train_cut),
+                                io.join(out_dir, f"fold_{fold.number}", "model.joblib"))
             pred = prediction_table(test, yte, prob, cfg.model.name, fold.number)
             io.write_parquet(pred, io.join(out_dir, f"fold_{fold.number}", "predictions.parquet"))
             fr["model"] = classification_metrics(yte, prob, cut) | {"cut": cut}
-            fr["inner_train_rows"], fr["validation_rows"] = inner.height, val.height
+            fr["inner_train_rows"], fr["validation_rows"] = n_inner, n_val
             fr["scores"]["model"] = _score_report(cfg, "model", test, yte.astype(float), prob,
                                                   cut, unsched, clean, clean_un)
             table = table.with_columns(pl.Series("model", prob))
+            if cfg.model_or_rule:
+                both = model_or_rule_score(prob, depth_rule_score(cfg, test), fitted["ref_model"], fitted["ref_rule"])
+                fr["scores"]["model_or_rule"] = _score_report(cfg, "model_or_rule", test, yte.astype(float), both,
+                                                              fitted["cut_or"], unsched, clean, clean_un)
+                table = table.with_columns(pl.Series("model_or_rule", both))
             imp = getattr(model, "feature_importances_", None)
             if imp is not None:
                 fr["importance"] = dict(sorted(zip(cols, map(float, imp)), key=lambda kv: -kv[1])[:25])

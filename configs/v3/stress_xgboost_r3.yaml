@@ -1,0 +1,6 @@
+extends: xgboost_r3.yaml
+name: v3s_xgboost_r3
+labels_dir: labels_repeats_stress
+events_dir: events_repeats_stress
+events:
+  repeats: stress

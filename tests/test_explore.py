@@ -19,6 +19,6 @@ def test_explorer_writes_html(tmp_path):
         io.write_parquet(raw_trades_hour(ROOT_T0, seed=seed), local_path(root, ex, "trades", sym, ROOT_T0.date(), 0))
         io.write_parquet(raw_book_hour(ROOT_T0, seed=seed), local_path(root, ex, "orderbook", sym, ROOT_T0.date(), 0))
     out = build_report(root, ROOT_T0.date(), [0], ["BTCUSDT"], ["binance", "bybit", "okx"], str(tmp_path / "x.html"))
-    html = open(out).read()
+    html = open(out, encoding="utf-8").read()
     assert "BTCUSDT: Depth within 2 bps" in html and "Binance" in html and "Okx" in html
     assert "<table>" in html

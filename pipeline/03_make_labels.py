@@ -87,7 +87,7 @@ def run_events(cfg, usable_csv: Path, out_dir: Path, variant: str | None = None)
     md = flags_md(series, monthly)
     if variant:
         md = md.replace("# Stress target sanity report", f"# Stress target sanity report: variant {variant}", 1)
-    (out_dir / "summary.md").write_text(md)
+    (out_dir / "summary.md").write_text(md, encoding="utf-8")
     print(f"[ok] sanity report written to {out_dir}")
 from maic.labels.hmm import decode, fit_hmm, walk_forward_filter  # noqa: E402
 

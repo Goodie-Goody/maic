@@ -1,0 +1,5 @@
+# + trees on top of the depth rule. The candidate.
+extends: xgboost_r2.yaml
+name: v3_xgboost_r3
+model:
+  name: xgboost_anchored
